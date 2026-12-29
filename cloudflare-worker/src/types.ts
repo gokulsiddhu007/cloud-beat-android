@@ -51,12 +51,35 @@ export interface PlaylistRow {
   updated_at: string;
 }
 
+export interface MissingTrackRow {
+  id: string;
+  playlist_id: string;
+  title: string;
+  artist: string;
+  album: string;
+  duration_ms: number;
+  source: string;
+  added_at: string;
+}
+
+export interface MissingTrackDto {
+  id: string;
+  playlistId: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  source: string;
+  addedAt: string;
+}
+
 export interface PlaylistDto {
   id: string;
   name: string;
   description: string;
   trackIds: string[];
   trackCount: number;
+  missingTracks: MissingTrackDto[];
   coverUrl: string | null;
   createdAt: string;
   updatedAt: string;

@@ -47,3 +47,17 @@ CREATE TABLE IF NOT EXISTS playlist_tracks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks (playlist_id, position ASC);
+
+CREATE TABLE IF NOT EXISTS playlist_missing_tracks (
+  id TEXT PRIMARY KEY,
+  playlist_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL DEFAULT 'Unknown Artist',
+  album TEXT NOT NULL DEFAULT '',
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'spotify-import',
+  added_at TEXT NOT NULL,
+  FOREIGN KEY (playlist_id) REFERENCES playlists(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_playlist_missing_playlist ON playlist_missing_tracks (playlist_id, added_at ASC);

@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,13 +51,6 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.cloudbeat.app.data.model.FormatUtils
 import com.cloudbeat.app.ui.state.MainUiState
-import com.cloudbeat.app.ui.theme.BgBase
-import com.cloudbeat.app.ui.theme.BgCard
-import com.cloudbeat.app.ui.theme.BgElevated
-import com.cloudbeat.app.ui.theme.BrandGreen
-import com.cloudbeat.app.ui.theme.DangerRed
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 
 @Composable
 fun UploadScreen(
@@ -78,6 +72,7 @@ fun UploadScreen(
     ) -> Unit,
     onOpenSettings: () -> Unit,
     onClearMessages: () -> Unit,
+    onConsumePrefill: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -97,6 +92,14 @@ fun UploadScreen(
     var album by remember { mutableStateOf("") }
     var genre by remember { mutableStateOf("Pop") }
     var lyrics by remember { mutableStateOf("") }
+
+    LaunchedEffect(uiState.uploadPrefill) {
+        val prefill = uiState.uploadPrefill ?: return@LaunchedEffect
+        title = prefill.title
+        artist = prefill.artist
+        album = prefill.album
+        onConsumePrefill()
+    }
 
     val audioPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -133,7 +136,7 @@ fun UploadScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(BgBase),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 156.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -141,12 +144,12 @@ fun UploadScreen(
             Text(
                 text = "Upload to Cloudflare",
                 style = MaterialTheme.typography.headlineLarge,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onBackground
             )
             Text(
                 text = "Send audio files directly to your R2 bucket and D1 database.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -157,24 +160,24 @@ fun UploadScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(BgElevated)
+                        .background(MaterialTheme.colorScheme.surface)
                         .padding(16.dp)
                 ) {
                     Text(
                         text = "Server URL not configured",
                         style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
                         text = "Add your Cloudflare Worker URL and API key in Settings first.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                     )
                     Button(
                         onClick = onOpenSettings,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = BrandGreen,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = Color.Black
                         ),
                         shape = RoundedCornerShape(50)
@@ -195,7 +198,7 @@ fun UploadScreen(
                     modifier = Modifier
                         .size(86.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(BgCard)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable { coverPicker.launch(arrayOf("image/*")) },
                     contentAlignment = Alignment.Center
                 ) {
@@ -210,12 +213,12 @@ fun UploadScreen(
                             Icon(
                                 Icons.Rounded.Image,
                                 contentDescription = null,
-                                tint = TextSecondary
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 "Cover",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -233,13 +236,13 @@ fun UploadScreen(
                         Icon(
                             Icons.Rounded.AudioFile,
                             contentDescription = null,
-                            tint = BrandGreen,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (audioUri == null) "Choose audio file" else "Change audio",
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                     if (audioUri != null) {
@@ -256,7 +259,7 @@ fun UploadScreen(
                                 }
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = BrandGreen
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -319,13 +322,13 @@ fun UploadScreen(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(50)),
-                        color = BrandGreen,
-                        trackColor = BgCard
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                     Text(
                         text = "Uploading ${(uiState.uploadState.progress * 100).toInt()}%...",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -333,12 +336,12 @@ fun UploadScreen(
 
         uiState.uploadState.error?.let { err ->
             item {
-                Text(err, style = MaterialTheme.typography.bodySmall, color = DangerRed)
+                Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
         uiState.uploadState.successMessage?.let { msg ->
             item {
-                Text(msg, style = MaterialTheme.typography.bodySmall, color = BrandGreen)
+                Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
         }
 
@@ -365,7 +368,7 @@ fun UploadScreen(
                 },
                 enabled = audioUri != null && uiState.settings.isConfigured && !uiState.uploadState.isUploading,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = BrandGreen,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color.Black
                 ),
                 shape = RoundedCornerShape(50),

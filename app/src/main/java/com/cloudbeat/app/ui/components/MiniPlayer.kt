@@ -30,10 +30,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cloudbeat.app.data.model.Track
-import com.cloudbeat.app.ui.theme.BgCard
-import com.cloudbeat.app.ui.theme.BrandGreen
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 
 @Composable
 fun MiniPlayer(
@@ -47,7 +43,8 @@ fun MiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val accent = artworkAccentColor(track.id)
-    val tintedSurface = lerp(BgCard, accent, 0.28f)
+    val isDark = com.cloudbeat.app.ui.theme.LocalCloudBeatColors.current.isDark
+    val tintedSurface = lerp(MaterialTheme.colorScheme.surfaceVariant, accent, if (isDark) 0.28f else 0.14f)
     val progress = if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -81,14 +78,14 @@ fun MiniPlayer(
                 Text(
                     text = track.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = track.artist,
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -97,14 +94,14 @@ fun MiniPlayer(
                 Icon(
                     imageVector = if (track.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = if (track.isLiked) "Unlike" else "Like",
-                    tint = if (track.isLiked) BrandGreen else TextPrimary
+                    tint = if (track.isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
                 )
             }
             IconButton(onClick = onTogglePlayPause) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (isPlaying) "Pause" else "Play",
-                    tint = TextPrimary,
+                    tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -113,13 +110,13 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.5.dp)
-                .background(Color.White.copy(alpha = 0.16f))
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.16f))
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(progress)
                     .height(2.5.dp)
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.onBackground)
             )
         }
     }

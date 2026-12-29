@@ -25,11 +25,23 @@ data class Track(
     val effectiveArtwork: String? get() = localCoverPath?.let { "file://$it" } ?: coverUrl
 }
 
+data class MissingTrack(
+    val id: String,
+    val playlistId: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationMs: Long,
+    val source: String,
+    val addedAt: String
+)
+
 data class Playlist(
     val id: String,
     val name: String,
     val description: String,
     val trackIds: List<String>,
+    val missingTracks: List<MissingTrack> = emptyList(),
     val coverUrl: String?,
     val createdAt: String,
     val updatedAt: String
@@ -37,11 +49,28 @@ data class Playlist(
     val trackCount: Int get() = trackIds.size
 }
 
+enum class AppThemeMode(val label: String) {
+    DARK("Dark"),
+    AMOLED("AMOLED"),
+    LIGHT("Light")
+}
+
+enum class AccentPreset(val label: String, val colorHex: Long) {
+    EMERALD("Green", 0xFF1DB954L),
+    OCEAN("Blue", 0xFF2E9BFFL),
+    VIOLET("Violet", 0xFF9D5CFFL),
+    CORAL("Coral", 0xFFFF5C6CL),
+    AMBER("Amber", 0xFFFFAB2EL),
+    TEAL("Teal", 0xFF20C997L)
+}
+
 data class AppSettings(
     val serverUrl: String = "",
     val apiKey: String = "",
     val offlineOnly: Boolean = false,
-    val autoCache: Boolean = true
+    val autoCache: Boolean = true,
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val accentPreset: AccentPreset = AccentPreset.EMERALD
 ) {
     val isConfigured: Boolean get() = serverUrl.isNotBlank()
 }
@@ -96,12 +125,25 @@ data class TrackDto(
 )
 
 @Serializable
+data class MissingTrackDto(
+    val id: String,
+    val playlistId: String,
+    val title: String,
+    val artist: String = "Unknown Artist",
+    val album: String = "",
+    val durationMs: Long = 0L,
+    val source: String = "spotify-import",
+    val addedAt: String = ""
+)
+
+@Serializable
 data class PlaylistDto(
     val id: String,
     val name: String,
     val description: String = "",
     val trackIds: List<String> = emptyList(),
     val trackCount: Int = 0,
+    val missingTracks: List<MissingTrackDto> = emptyList(),
     val coverUrl: String? = null,
     val createdAt: String = "",
     val updatedAt: String = ""
@@ -118,6 +160,30 @@ data class PlaylistsResponse(val ok: Boolean = true, val playlists: List<Playlis
 
 @Serializable
 data class PlaylistResponse(val ok: Boolean = true, val playlist: PlaylistDto)
+
+@Serializable
+data class ImportPlaylistItemPayload(
+    val title: String,
+    val artist: String = "Unknown Artist",
+    val album: String = "",
+    val durationMs: Long = 0L
+)
+
+@Serializable
+data class ImportPlaylistPayload(
+    val name: String,
+    val description: String = "",
+    val source: String = "spotify-import",
+    val items: List<ImportPlaylistItemPayload>
+)
+
+@Serializable
+data class ImportPlaylistResponse(
+    val ok: Boolean = true,
+    val playlist: PlaylistDto,
+    val matchedCount: Int = 0,
+    val missingCount: Int = 0
+)
 
 @Serializable
 data class HealthResponse(

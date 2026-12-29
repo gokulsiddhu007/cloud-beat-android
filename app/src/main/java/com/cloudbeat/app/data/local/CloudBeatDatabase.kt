@@ -56,15 +56,28 @@ data class RecentPlayEntity(
     val playedAtMs: Long
 )
 
+@Entity(tableName = "playlist_missing_tracks")
+data class MissingTrackEntity(
+    @PrimaryKey val id: String,
+    val playlistId: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationMs: Long,
+    val source: String,
+    val addedAt: String
+)
+
 @Database(
     entities = [
         TrackEntity::class,
         PlaylistEntity::class,
         PlaylistTrackEntity::class,
         DownloadEntity::class,
-        RecentPlayEntity::class
+        RecentPlayEntity::class,
+        MissingTrackEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class CloudBeatDatabase : RoomDatabase() {

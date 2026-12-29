@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { authorizeRequest } from "../src/auth.ts";
+import { findMatchingTrack, normalizeForMatch } from "../src/importer.ts";
 import { parseRangeHeader } from "../src/range.ts";
 import type { Env } from "../src/types.ts";
 import {
@@ -92,4 +93,35 @@ test("authorizeRequest enforces API_KEY and honors ALLOW_PUBLIC_READ for reads o
 
   const missingKeyEnv = { ...baseEnv, API_KEY: "" };
   assert.equal((await authorizeRequest(noHeader, missingKeyEnv, false)).status, 503);
+});
+
+test("findMatchingTrack matches Spotify variants, featured tags, and rejects ambiguous titles", () => {
+  assert.equal(normalizeForMatch("Blinding Lights (Remastered 2020)"), "blinding lights");
+  assert.equal(normalizeForMatch("Song Title [Radio Edit]"), "song title");
+  assert.equal(normalizeForMatch("Café del Mar feat. Someone"), "cafe del mar");
+
+  const catalog = [
+    { id: "t1", title: "Midnight Drive", artist: "Luna Vance", duration_ms: 222000 },
+    { id: "t2", title: "Echo", artist: "Artist A", duration_ms: 180000 },
+    { id: "t3", title: "Echo", artist: "Artist B", duration_ms: 195000 },
+  ];
+
+  // Strips (feat. ...) and matches primary artist from multi-artist Exportify string
+  assert.equal(
+    findMatchingTrack(
+      { title: "Midnight Drive (feat. Kairo)", artist: "Luna Vance, Kairo" },
+      catalog
+    )?.id,
+    "t1"
+  );
+  // Ambiguous duplicate title without artist must not guess
+  assert.equal(
+    findMatchingTrack({ title: "Echo", artist: "Unknown Artist" }, catalog),
+    null
+  );
+  // Disambiguates when artist matches
+  assert.equal(
+    findMatchingTrack({ title: "Echo", artist: "Artist B" }, catalog)?.id,
+    "t3"
+  );
 });

@@ -40,11 +40,6 @@ import com.cloudbeat.app.data.model.DownloadProgress
 import com.cloudbeat.app.data.model.FormatUtils
 import com.cloudbeat.app.data.model.Playlist
 import com.cloudbeat.app.data.model.Track
-import com.cloudbeat.app.ui.theme.BgCard
-import com.cloudbeat.app.ui.theme.BrandGreen
-import com.cloudbeat.app.ui.theme.DangerRed
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 
 @Composable
 fun TrackRow(
@@ -85,7 +80,7 @@ fun TrackRow(
             Text(
                 text = track.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrentTrack) BrandGreen else TextPrimary,
+                color = if (isCurrentTrack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -97,14 +92,14 @@ fun TrackRow(
                     CircularProgressIndicator(
                         progress = { downloadProgress.fraction.coerceIn(0.05f, 1f) },
                         modifier = Modifier.size(12.dp),
-                        color = BrandGreen,
+                        color = MaterialTheme.colorScheme.primary,
                         strokeWidth = 2.dp
                     )
                 } else if (track.isDownloaded) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = "Downloaded offline",
-                        tint = BrandGreen,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(13.dp)
                     )
                 }
@@ -117,7 +112,7 @@ fun TrackRow(
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -132,7 +127,7 @@ fun TrackRow(
                 Icon(
                     imageVector = Icons.Rounded.Favorite,
                     contentDescription = "Liked",
-                    tint = BrandGreen,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -146,14 +141,14 @@ fun TrackRow(
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
                     contentDescription = "Track options",
-                    tint = TextSecondary
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
-                containerColor = BgCard
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 DropdownMenuItem(
                     text = { Text(if (track.isLiked) "Remove from Liked Songs" else "Like song") },
@@ -161,7 +156,7 @@ fun TrackRow(
                         Icon(
                             if (track.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = null,
-                            tint = if (track.isLiked) BrandGreen else TextPrimary
+                            tint = if (track.isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
                         )
                     },
                     onClick = {
@@ -177,7 +172,7 @@ fun TrackRow(
                         Icon(
                             if (track.isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.DownloadForOffline,
                             contentDescription = null,
-                            tint = if (track.isDownloaded) BrandGreen else TextPrimary
+                            tint = if (track.isDownloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
                         )
                     },
                     onClick = {
@@ -211,12 +206,12 @@ fun TrackRow(
                 }
                 if (onDeleteTrack != null) {
                     DropdownMenuItem(
-                        text = { Text("Delete from Cloudflare", color = DangerRed) },
+                        text = { Text("Delete from Cloudflare", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
                                 Icons.Rounded.DeleteOutline,
                                 contentDescription = null,
-                                tint = DangerRed
+                                tint = MaterialTheme.colorScheme.error
                             )
                         },
                         onClick = {
@@ -230,7 +225,7 @@ fun TrackRow(
             DropdownMenu(
                 expanded = playlistMenuExpanded,
                 onDismissRequest = { playlistMenuExpanded = false },
-                containerColor = BgCard
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 playlists.forEach { playlist ->
                     DropdownMenuItem(

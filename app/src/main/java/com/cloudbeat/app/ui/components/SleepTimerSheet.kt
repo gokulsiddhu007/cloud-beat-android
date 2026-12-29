@@ -20,10 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cloudbeat.app.data.model.SleepTimerOption
-import com.cloudbeat.app.ui.theme.BgElevated
-import com.cloudbeat.app.ui.theme.BrandGreen
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,7 +31,7 @@ fun SleepTimerSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = BgElevated
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
@@ -46,7 +42,7 @@ fun SleepTimerSheet(
             Text(
                 text = "Sleep Timer",
                 style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onBackground
             )
             if (remainingSec != null && remainingSec > 0L) {
                 val mins = remainingSec / 60L
@@ -54,14 +50,14 @@ fun SleepTimerSheet(
                 Text(
                     text = String.format("Stops in %d:%02d", mins, secs),
                     style = MaterialTheme.typography.bodySmall,
-                    color = BrandGreen,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             } else if (activeOption == SleepTimerOption.END_OF_TRACK) {
                 Text(
                     text = "Stops when this track finishes",
                     style = MaterialTheme.typography.bodySmall,
-                    color = BrandGreen,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -82,19 +78,19 @@ fun SleepTimerSheet(
                     Text(
                         text = option.label,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (isSelected) BrandGreen else TextPrimary
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
                     )
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "Selected",
-                            tint = BrandGreen
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     } else if (option == SleepTimerOption.OFF) {
                         Text(
                             text = "No limit",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

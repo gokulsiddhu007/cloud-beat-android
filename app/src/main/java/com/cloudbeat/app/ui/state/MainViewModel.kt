@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cloudbeat.app.AppContainer
+import com.cloudbeat.app.data.importing.ImportedTrackItem
 import com.cloudbeat.app.data.model.AppSettings
 import com.cloudbeat.app.data.model.DownloadProgress
 import com.cloudbeat.app.data.model.FormatUtils
@@ -38,6 +39,12 @@ data class UploadUiState(
     val successMessage: String? = null
 )
 
+data class UploadPrefill(
+    val title: String,
+    val artist: String,
+    val album: String
+)
+
 data class MainUiState(
     val tracks: List<Track> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
@@ -53,7 +60,10 @@ data class MainUiState(
     val connectionStatus: String? = null,
     val isTestingConnection: Boolean = false,
     val storageStats: StorageStats = StorageStats(),
-    val uploadState: UploadUiState = UploadUiState()
+    val uploadState: UploadUiState = UploadUiState(),
+    val isImporting: Boolean = false,
+    val importError: String? = null,
+    val uploadPrefill: UploadPrefill? = null
 )
 
 class MainViewModel(
@@ -67,6 +77,8 @@ class MainViewModel(
     private val isTestingConnection = MutableStateFlow(false)
     private val storageStats = MutableStateFlow(StorageStats())
     private val uploadState = MutableStateFlow(UploadUiState())
+    private val importStatus = MutableStateFlow<Pair<Boolean, String?>>(false to null)
+    private val uploadPrefill = MutableStateFlow<UploadPrefill?>(null)
 
     private val libraryFlow = combine(
         container.repository.tracks,
@@ -102,12 +114,20 @@ class MainViewModel(
         MetaSnapshot(dlProgress, syncing, snack, connStatus, testingConn)
     }
 
+    private val extraFlow = combine(
+        storageStats,
+        uploadState,
+        importStatus,
+        uploadPrefill
+    ) { storage, upload, imp, prefill ->
+        ExtraSnapshot(storage, upload, imp.first, imp.second, prefill)
+    }
+
     val uiState: StateFlow<MainUiState> = combine(
         libraryFlow,
         metaFlow,
-        storageStats,
-        uploadState
-    ) { lib, meta, storage, upload ->
+        extraFlow
+    ) { lib, meta, extra ->
         MainUiState(
             tracks = lib.tracks,
             playlists = lib.playlists,
@@ -122,8 +142,11 @@ class MainViewModel(
             snackbarMessage = meta.snack ?: lib.playerState.errorMessage,
             connectionStatus = meta.connStatus,
             isTestingConnection = meta.testingConn,
-            storageStats = storage.copy(downloadedCount = lib.downloadedTracks.size),
-            uploadState = upload
+            storageStats = extra.storage.copy(downloadedCount = lib.downloadedTracks.size),
+            uploadState = extra.upload,
+            isImporting = extra.isImporting,
+            importError = extra.importError,
+            uploadPrefill = extra.prefill
         )
     }.stateIn(
         scope = viewModelScope,
@@ -288,6 +311,42 @@ class MainViewModel(
         }
     }
 
+    fun importPlaylist(
+        name: String,
+        description: String,
+        items: List<ImportedTrackItem>,
+        source: String,
+        onCreated: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            importStatus.value = true to null
+            container.repository.importPlaylist(name, description, items, source)
+                .onSuccess { (playlist, matched, missing) ->
+                    importStatus.value = false to null
+                    showMessage("Imported \"${playlist.name}\": $matched matched, $missing to upload.")
+                    onCreated(playlist.id)
+                }
+                .onFailure { err ->
+                    importStatus.value = false to (err.message ?: "Import failed.")
+                }
+        }
+    }
+
+    fun removeMissingTrack(playlistId: String, missingId: String) {
+        viewModelScope.launch {
+            container.repository.removeMissingTrack(playlistId, missingId)
+                .onFailure { err -> showMessage("Could not remove item: ${err.message}") }
+        }
+    }
+
+    fun setUploadPrefill(title: String, artist: String, album: String) {
+        uploadPrefill.value = UploadPrefill(title = title, artist = artist, album = album)
+    }
+
+    fun consumeUploadPrefill() {
+        uploadPrefill.value = null
+    }
+
     fun uploadTrack(
         resolver: ContentResolver,
         audioUri: Uri,
@@ -381,6 +440,18 @@ class MainViewModel(
         }
     }
 
+    fun setThemeMode(mode: com.cloudbeat.app.data.model.AppThemeMode) {
+        viewModelScope.launch {
+            container.settingsStore.setThemeMode(mode)
+        }
+    }
+
+    fun setAccentPreset(preset: com.cloudbeat.app.data.model.AccentPreset) {
+        viewModelScope.launch {
+            container.settingsStore.setAccentPreset(preset)
+        }
+    }
+
     fun clearStreamCache() {
         viewModelScope.launch(Dispatchers.IO) {
             AudioCacheProvider.clearCache(appContext)
@@ -436,6 +507,14 @@ class MainViewModel(
         val snack: String?,
         val connStatus: String?,
         val testingConn: Boolean
+    )
+
+    private data class ExtraSnapshot(
+        val storage: StorageStats,
+        val upload: UploadUiState,
+        val isImporting: Boolean,
+        val importError: String?,
+        val prefill: UploadPrefill?
     )
 
     class Factory(

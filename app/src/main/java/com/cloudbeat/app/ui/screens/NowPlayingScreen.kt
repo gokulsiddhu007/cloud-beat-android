@@ -80,7 +80,6 @@ import com.cloudbeat.app.ui.components.artworkAccentColor
 import com.cloudbeat.app.ui.theme.BgBase
 import com.cloudbeat.app.ui.theme.BgCard
 import com.cloudbeat.app.ui.theme.BgElevated
-import com.cloudbeat.app.ui.theme.BrandGreen
 import com.cloudbeat.app.ui.theme.TextPrimary
 import com.cloudbeat.app.ui.theme.TextSecondary
 
@@ -157,7 +156,7 @@ fun NowPlayingScreen(
                 Text(
                     text = if (track.isDownloaded) "PLAYING OFFLINE" else "PLAYING FROM CLOUDFLARE",
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                    color = if (track.isDownloaded) BrandGreen else TextSecondary
+                    color = if (track.isDownloaded) MaterialTheme.colorScheme.primary else TextSecondary
                 )
                 Text(
                     text = track.album,
@@ -234,7 +233,7 @@ fun NowPlayingScreen(
                 Icon(
                     imageVector = if (track.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = if (track.isLiked) "Unlike" else "Like",
-                    tint = if (track.isLiked) BrandGreen else TextPrimary,
+                    tint = if (track.isLiked) MaterialTheme.colorScheme.primary else TextPrimary,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -291,7 +290,7 @@ fun NowPlayingScreen(
                 Icon(
                     imageVector = Icons.Rounded.Shuffle,
                     contentDescription = "Shuffle",
-                    tint = if (playerState.shuffleEnabled) BrandGreen else TextSecondary,
+                    tint = if (playerState.shuffleEnabled) MaterialTheme.colorScheme.primary else TextSecondary,
                     modifier = Modifier.size(26.dp)
                 )
             }
@@ -342,7 +341,7 @@ fun NowPlayingScreen(
                         Icons.Rounded.Repeat
                     },
                     contentDescription = "Repeat",
-                    tint = if (playerState.repeatMode != RepeatModeOption.OFF) BrandGreen else TextSecondary,
+                    tint = if (playerState.repeatMode != RepeatModeOption.OFF) MaterialTheme.colorScheme.primary else TextSecondary,
                     modifier = Modifier.size(26.dp)
                 )
             }
@@ -363,7 +362,7 @@ fun NowPlayingScreen(
                     CircularProgressIndicator(
                         progress = { downloadProgress.fraction.coerceIn(0.05f, 1f) },
                         modifier = Modifier.size(22.dp),
-                        color = BrandGreen,
+                        color = MaterialTheme.colorScheme.primary,
                         strokeWidth = 2.dp
                     )
                 } else {
@@ -374,7 +373,7 @@ fun NowPlayingScreen(
                             Icons.Rounded.DownloadForOffline
                         },
                         contentDescription = "Offline download",
-                        tint = if (track.isDownloaded) BrandGreen else TextSecondary
+                        tint = if (track.isDownloaded) MaterialTheme.colorScheme.primary else TextSecondary
                     )
                 }
             }
@@ -382,7 +381,7 @@ fun NowPlayingScreen(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (showLyrics) BrandGreen else BgCard)
+                    .background(if (showLyrics) MaterialTheme.colorScheme.primary else BgCard)
                     .clickable { showLyrics = !showLyrics }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -413,7 +412,7 @@ fun NowPlayingScreen(
                 Icon(
                     imageVector = Icons.Rounded.Bedtime,
                     contentDescription = "Sleep timer",
-                    tint = if (activeSleep) BrandGreen else TextSecondary,
+                    tint = if (activeSleep) MaterialTheme.colorScheme.primary else TextSecondary,
                     modifier = Modifier.size(22.dp)
                 )
                 if (playerState.sleepTimerRemainingSec != null && playerState.sleepTimerRemainingSec > 0L) {
@@ -422,13 +421,13 @@ fun NowPlayingScreen(
                     Text(
                         text = String.format("%d:%02d", m, s),
                         style = MaterialTheme.typography.labelSmall,
-                        color = BrandGreen
+                        color = MaterialTheme.colorScheme.primary
                     )
                 } else if (playerState.sleepTimerOption == SleepTimerOption.END_OF_TRACK) {
                     Text(
                         text = "End",
                         style = MaterialTheme.typography.labelSmall,
-                        color = BrandGreen
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -496,7 +495,7 @@ fun NowPlayingScreen(
                                 Text(
                                     text = qTrack.title,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = if (isCurrent) BrandGreen else TextPrimary,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -643,7 +642,7 @@ private fun EditLyricsDialog(
         },
         confirmButton = {
             TextButton(onClick = { onSave(text) }) {
-                Text("Save", color = BrandGreen, fontWeight = FontWeight.Bold)
+                Text("Save", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

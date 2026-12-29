@@ -52,6 +52,8 @@ jobs:
           - Offline downloads (audio & covers) + 500 MB LRU auto-caching + Offline-Only mode
           - Direct audio & cover upload from Android to Cloudflare R2 with ID3 metadata extraction and progress bar
           - Synced \`.lrc\` / plain lyrics view with inline editing + Sleep Timer (5–60 min or End of track)
+          - Spotify playlist metadata importer (Exportify CSV, Spotify \`Playlist1.json\`, plain text tracklists) with automatic Cloudflare R2 matching & missing-track tracking
+          - Changeable themes (**Dark**, **AMOLED Black**, **Light**) + 6 customizable accent colors in **Settings → Appearance**
           - Ready-to-deploy Cloudflare Worker + R2 + D1 backend in \`cloudflare-worker/\`
 
           ### Asset

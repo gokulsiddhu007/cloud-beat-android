@@ -12,6 +12,8 @@ An original, Spotify-style **Android music streaming app** built with **Kotlin, 
 - **Offline Downloads & Auto-Caching** — Download tracks and cover art directly to your device for offline playback, download entire playlists, toggle Offline-Only mode, plus a 500 MB LRU streaming cache with storage stats and cleanup controls.
 - **Direct Upload from Android** — Pick audio (`MP3`, `M4A`, `AAC`, `FLAC`, `OGG`, `OPUS`, `WAV`, `WebM`) and optional cover art (`JPG`, `PNG`, `WebP`) from your phone. Reads ID3 title/artist/album/duration automatically and streams uploads straight to Cloudflare R2 with progress tracking.
 - **Synced Lyrics & Sleep Timer** — Supports both plain lyrics and timestamped `.lrc` lyrics (`[00:15.20] Line text`) with auto-highlighting and tap-to-seek, inline lyrics editing saved to D1, and a sleep timer (`5–60 min` or `End of track`).
+- **Spotify Playlist Importer (Metadata)** — Import playlists from **Exportify CSV**, **Spotify Data Export JSON (`Playlist1.json`)**, or pasted `Title - Artist` lists. Matches songs automatically against your Cloudflare R2 library, tracks missing songs, and auto-adds them as soon as you upload matching audio files (tap the green file icon on Library).
+- **Changeable Themes & Accents** — Switch between **Dark**, **AMOLED Black**, and **Light** modes plus 6 accent colors (**Green**, **Blue**, **Violet**, **Coral**, **Amber**, **Teal**) in **Settings → Appearance**.
 - **HTTP Range Streaming** — The Cloudflare Worker implements RFC-compliant byte `Range` requests (`206 Partial Content`) for fast seeking against R2.
 
 ## Repository Layout
@@ -102,7 +104,9 @@ The APK is output to `app/build/outputs/apk/debug/app-debug.apk`.
 | `GET`/`HEAD` | `/api/tracks/:id/cover` | Serve cover artwork |
 | `GET` | `/api/playlists` | List playlists with track IDs |
 | `POST` | `/api/playlists` | Create playlist |
+| `POST` | `/api/playlists/import` | Import playlist metadata (Exportify/Spotify JSON/text), auto-match R2 tracks, store missing items |
 | `PATCH` | `/api/playlists/:id` | Rename / update description |
 | `DELETE` | `/api/playlists/:id` | Delete playlist |
 | `POST` | `/api/playlists/:id/tracks` | Add `{ trackId }` to playlist |
 | `DELETE` | `/api/playlists/:id/tracks/:trackId` | Remove track from playlist |
+| `DELETE` | `/api/playlists/:id/missing/:missingId` | Dismiss an unmatched imported track entry |

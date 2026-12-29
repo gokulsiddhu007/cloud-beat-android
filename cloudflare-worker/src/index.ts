@@ -1,6 +1,15 @@
 import { authorizeRequest } from "./auth.ts";
+import { findMatchingTrack } from "./importer.ts";
 import { parseRangeHeader } from "./range.ts";
-import type { Env, PlaylistDto, PlaylistRow, TrackDto, TrackRow } from "./types.ts";
+import type {
+  Env,
+  MissingTrackDto,
+  MissingTrackRow,
+  PlaylistDto,
+  PlaylistRow,
+  TrackDto,
+  TrackRow,
+} from "./types.ts";
 import {
   isValidId,
   resolveAudioType,
@@ -265,6 +274,9 @@ async function uploadTrack(
     created_at: createdAt,
   };
 
+  // Best-effort: fill any waiting imported playlist entries matching this upload
+  await reconcileMissingTracksForUpload(row, env).catch(() => {});
+
   return json({ ok: true, track: toTrackDto(row, origin) }, 201);
 }
 
@@ -518,6 +530,63 @@ async function serveCover(
   });
 }
 
+function toMissingTrackDto(row: MissingTrackRow): MissingTrackDto {
+  return {
+    id: row.id,
+    playlistId: row.playlist_id,
+    title: row.title,
+    artist: row.artist,
+    album: row.album,
+    durationMs: row.duration_ms,
+    source: row.source,
+    addedAt: row.added_at,
+  };
+}
+
+async function reconcileMissingTracksForUpload(
+  uploaded: TrackRow,
+  env: Env
+): Promise<void> {
+  const missingRes = await env.DB.prepare(
+    "SELECT * FROM playlist_missing_tracks"
+  ).all<MissingTrackRow>();
+  const rows = missingRes.results ?? [];
+  if (rows.length === 0) return;
+
+  const now = new Date().toISOString();
+  for (const missing of rows) {
+    const match = findMatchingTrack(
+      {
+        title: missing.title,
+        artist: missing.artist,
+        album: missing.album,
+        durationMs: missing.duration_ms,
+      },
+      [uploaded]
+    );
+    if (!match) continue;
+
+    const maxPos = await env.DB.prepare(
+      "SELECT COALESCE(MAX(position), -1) AS max_pos FROM playlist_tracks WHERE playlist_id = ?"
+    )
+      .bind(missing.playlist_id)
+      .first<{ max_pos: number }>();
+
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position, added_at)
+       VALUES (?, ?, ?, ?)`
+    )
+      .bind(missing.playlist_id, uploaded.id, (maxPos?.max_pos ?? -1) + 1, now)
+      .run();
+    await env.DB.prepare("DELETE FROM playlist_missing_tracks WHERE id = ?")
+      .bind(missing.id)
+      .run();
+    await env.DB.prepare("UPDATE playlists SET updated_at = ? WHERE id = ?")
+      .bind(now, missing.playlist_id)
+      .run();
+  }
+}
+
 async function listPlaylists(env: Env, origin: string): Promise<Response> {
   const playlistsRes = await env.DB.prepare(
     "SELECT * FROM playlists ORDER BY updated_at DESC"
@@ -528,6 +597,21 @@ async function listPlaylists(env: Env, origin: string): Promise<Response> {
      LEFT JOIN tracks t ON t.id = pt.track_id
      ORDER BY pt.playlist_id ASC, pt.position ASC, pt.added_at ASC`
   ).all<{ playlist_id: string; track_id: string; cover_key: string | null }>();
+
+  // Gracefully return [] if an older D1 instance has not run the updated schema.sql yet
+  const missingByPlaylist = new Map<string, MissingTrackDto[]>();
+  try {
+    const missingRes = await env.DB.prepare(
+      "SELECT * FROM playlist_missing_tracks ORDER BY playlist_id ASC, added_at ASC"
+    ).all<MissingTrackRow>();
+    for (const row of missingRes.results ?? []) {
+      const list = missingByPlaylist.get(row.playlist_id) ?? [];
+      list.push(toMissingTrackDto(row));
+      missingByPlaylist.set(row.playlist_id, list);
+    }
+  } catch {
+    // Table optional until schema migration is applied
+  }
 
   const trackIdsByPlaylist = new Map<string, string[]>();
   const coverByPlaylist = new Map<string, string>();
@@ -551,6 +635,7 @@ async function listPlaylists(env: Env, origin: string): Promise<Response> {
       description: row.description,
       trackIds,
       trackCount: trackIds.length,
+      missingTracks: missingByPlaylist.get(row.id) ?? [],
       coverUrl: coverByPlaylist.get(row.id) ?? null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -558,6 +643,143 @@ async function listPlaylists(env: Env, origin: string): Promise<Response> {
   });
 
   return json({ ok: true, playlists });
+}
+
+async function importPlaylist(
+  request: Request,
+  env: Env,
+  origin: string
+): Promise<Response> {
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return errorJson("Invalid JSON body", 400);
+  }
+
+  const name = sanitizeText(body.name, "Imported Spotify Playlist", 100);
+  const description = sanitizeText(
+    body.description,
+    "Imported from Spotify playlist metadata",
+    400
+  );
+  const source = sanitizeText(body.source, "spotify-import", 40);
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  if (rawItems.length === 0) {
+    return errorJson("No tracks provided to import", 400);
+  }
+  if (rawItems.length > 1000) {
+    return errorJson("Maximum 1,000 tracks per import", 400);
+  }
+
+  const existingTracksRes = await env.DB.prepare(
+    "SELECT id, title, artist, duration_ms, cover_key FROM tracks"
+  ).all<Pick<TrackRow, "id" | "title" | "artist" | "duration_ms" | "cover_key">>();
+  const existingTracks = existingTracksRes.results ?? [];
+
+  const playlistId = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  await env.DB.prepare(
+    "INSERT INTO playlists (id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+  )
+    .bind(playlistId, name, description, now, now)
+    .run();
+
+  const matchedIds: string[] = [];
+  const matchedSet = new Set<string>();
+  const missingDtos: MissingTrackDto[] = [];
+  let coverUrl: string | null = null;
+  let position = 0;
+
+  for (const entry of rawItems) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const obj = entry as Record<string, unknown>;
+    const title = sanitizeText(obj.title, "", 160);
+    if (!title) continue;
+    const artist = sanitizeText(obj.artist, "Unknown Artist", 160);
+    const album = sanitizeText(obj.album, "", 160);
+    const durationMs = sanitizeDurationMs(obj.durationMs);
+
+    const matched = findMatchingTrack(
+      { title, artist, album, durationMs },
+      existingTracks
+    );
+
+    if (matched) {
+      if (!matchedSet.has(matched.id)) {
+        matchedSet.add(matched.id);
+        matchedIds.push(matched.id);
+        await env.DB.prepare(
+          `INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position, added_at)
+           VALUES (?, ?, ?, ?)`
+        )
+          .bind(playlistId, matched.id, position++, now)
+          .run();
+        const fullMatch = existingTracks.find((t) => t.id === matched.id);
+        if (!coverUrl && fullMatch?.cover_key) {
+          coverUrl = `${origin}/api/tracks/${matched.id}/cover`;
+        }
+      }
+    } else {
+      const missingId = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO playlist_missing_tracks
+         (id, playlist_id, title, artist, album, duration_ms, source, added_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(missingId, playlistId, title, artist, album, durationMs, source, now)
+        .run();
+      missingDtos.push({
+        id: missingId,
+        playlistId,
+        title,
+        artist,
+        album,
+        durationMs,
+        source,
+        addedAt: now,
+      });
+    }
+  }
+
+  const playlist: PlaylistDto = {
+    id: playlistId,
+    name,
+    description,
+    trackIds: matchedIds,
+    trackCount: matchedIds.length,
+    missingTracks: missingDtos,
+    coverUrl,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  return json(
+    {
+      ok: true,
+      playlist,
+      matchedCount: matchedIds.length,
+      missingCount: missingDtos.length,
+    },
+    201
+  );
+}
+
+async function removeMissingTrack(
+  playlistId: string,
+  missingId: string,
+  env: Env
+): Promise<Response> {
+  if (!isValidId(playlistId) || !isValidId(missingId)) {
+    return errorJson("Invalid playlist or missing track ID", 400);
+  }
+  await env.DB.prepare(
+    "DELETE FROM playlist_missing_tracks WHERE playlist_id = ? AND id = ?"
+  )
+    .bind(playlistId, missingId)
+    .run();
+  return json({ ok: true, playlistId, missingId });
 }
 
 async function createPlaylist(request: Request, env: Env): Promise<Response> {
@@ -588,6 +810,7 @@ async function createPlaylist(request: Request, env: Env): Promise<Response> {
     description,
     trackIds: [],
     trackCount: 0,
+    missingTracks: [],
     coverUrl: null,
     createdAt: now,
     updatedAt: now,
@@ -648,6 +871,10 @@ async function deletePlaylist(id: string, env: Env): Promise<Response> {
   if (!isValidId(id)) {
     return errorJson("Invalid playlist ID", 400);
   }
+  await env.DB.prepare("DELETE FROM playlist_missing_tracks WHERE playlist_id = ?")
+    .bind(id)
+    .run()
+    .catch(() => {});
   await env.DB.prepare("DELETE FROM playlist_tracks WHERE playlist_id = ?")
     .bind(id)
     .run();
@@ -806,9 +1033,23 @@ export default {
       }
 
       // Playlists collection
+      if (path === "/api/playlists/import" && method === "POST") {
+        return await importPlaylist(request, env, origin);
+      }
+
       if (path === "/api/playlists") {
         if (method === "GET") return await listPlaylists(env, origin);
         if (method === "POST") return await createPlaylist(request, env);
+      }
+
+      const playlistMissingRemoveMatch =
+        /^\/api\/playlists\/([^/]+)\/missing\/([^/]+)$/.exec(path);
+      if (playlistMissingRemoveMatch && method === "DELETE") {
+        return await removeMissingTrack(
+          playlistMissingRemoveMatch[1],
+          playlistMissingRemoveMatch[2],
+          env
+        );
       }
 
       const playlistTrackRemoveMatch =

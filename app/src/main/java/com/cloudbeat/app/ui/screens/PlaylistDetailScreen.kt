@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -32,18 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.cloudbeat.app.data.model.MissingTrack
 import com.cloudbeat.app.data.model.Playlist
 import com.cloudbeat.app.data.model.Track
 import com.cloudbeat.app.ui.components.TrackArtwork
 import com.cloudbeat.app.ui.components.TrackRow
 import com.cloudbeat.app.ui.components.artworkAccentColor
 import com.cloudbeat.app.ui.state.MainUiState
-import com.cloudbeat.app.ui.theme.BgBase
-import com.cloudbeat.app.ui.theme.BrandGreen
-import com.cloudbeat.app.ui.theme.DangerRed
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 
 @Composable
 fun PlaylistDetailScreen(
@@ -54,6 +53,7 @@ fun PlaylistDetailScreen(
     tracks: List<Track>,
     uiState: MainUiState,
     canDeletePlaylist: Boolean,
+    missingTracks: List<MissingTrack> = emptyList(),
     onBack: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onShufflePlay: (List<Track>) -> Unit,
@@ -63,6 +63,8 @@ fun PlaylistDetailScreen(
     onToggleDownload: (Track) -> Unit,
     onAddToPlaylist: (Playlist, Track) -> Unit,
     onRemoveFromPlaylist: ((Track) -> Unit)?,
+    onUploadMissingTrack: ((MissingTrack) -> Unit)? = null,
+    onDismissMissingTrack: ((MissingTrack) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val accent = artworkAccentColor(seed)
@@ -70,7 +72,7 @@ fun PlaylistDetailScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(BgBase),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = 148.dp)
     ) {
         item {
@@ -79,7 +81,7 @@ fun PlaylistDetailScreen(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(accent.copy(alpha = 0.55f), BgBase)
+                            colors = listOf(accent.copy(alpha = 0.55f), MaterialTheme.colorScheme.background)
                         )
                     )
                     .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -88,7 +90,7 @@ fun PlaylistDetailScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = TextPrimary
+                        tint = MaterialTheme.colorScheme.onBackground
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -97,20 +99,25 @@ fun PlaylistDetailScreen(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineLarge,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 if (subtitle.isNotBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
                 Text(
-                    text = "${tracks.size} songs",
+                    text = buildString {
+                        append("${tracks.size} songs")
+                        if (missingTracks.isNotEmpty()) {
+                            append(" • ${missingTracks.size} missing on Cloudflare")
+                        }
+                    },
                     style = MaterialTheme.typography.labelMedium,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp)
                 )
 
@@ -125,7 +132,7 @@ fun PlaylistDetailScreen(
                             Icon(
                                 imageVector = Icons.Rounded.DownloadForOffline,
                                 contentDescription = "Download all for offline",
-                                tint = TextPrimary,
+                                tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -134,7 +141,7 @@ fun PlaylistDetailScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = "Delete playlist",
-                                    tint = DangerRed
+                                    tint = MaterialTheme.colorScheme.error
                                 )
                             }
                         }
@@ -145,7 +152,7 @@ fun PlaylistDetailScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Shuffle,
                                 contentDescription = "Shuffle play",
-                                tint = BrandGreen,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -153,7 +160,7 @@ fun PlaylistDetailScreen(
                         FloatingActionButton(
                             onClick = { if (tracks.isNotEmpty()) onPlayTracks(tracks, 0) },
                             shape = CircleShape,
-                            containerColor = BrandGreen,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = Color.Black,
                             modifier = Modifier.size(54.dp)
                         ) {
@@ -168,12 +175,12 @@ fun PlaylistDetailScreen(
             }
         }
 
-        if (tracks.isEmpty()) {
+        if (tracks.isEmpty() && missingTracks.isEmpty()) {
             item {
                 Text(
                     text = "No songs here yet. Tap the menu on any song to add it.",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Normal),
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 28.dp)
                 )
             }
@@ -190,6 +197,73 @@ fun PlaylistDetailScreen(
                     onAddToPlaylist = { playlist -> onAddToPlaylist(playlist, track) },
                     onRemoveFromPlaylist = onRemoveFromPlaylist?.let { fn -> { fn(track) } }
                 )
+            }
+        }
+
+        if (missingTracks.isNotEmpty()) {
+            item {
+                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 8.dp)) {
+                    Text(
+                        text = "Missing from Cloudflare (${missingTracks.size})",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Upload these audio files and CloudBeat will add them here automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+            itemsIndexed(missingTracks, key = { _, m -> "missing_${m.id}" }) { _, missing ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = missing.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = buildString {
+                                append(missing.artist)
+                                if (missing.album.isNotBlank()) {
+                                    append(" • ")
+                                    append(missing.album)
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (onUploadMissingTrack != null) {
+                        IconButton(onClick = { onUploadMissingTrack(missing) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudUpload,
+                                contentDescription = "Upload matching audio",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    if (onDismissMissingTrack != null) {
+                        IconButton(onClick = { onDismissMissingTrack(missing) }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Dismiss",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
         }
     }

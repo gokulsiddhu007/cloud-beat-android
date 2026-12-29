@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -50,12 +51,6 @@ import com.cloudbeat.app.data.model.Track
 import com.cloudbeat.app.ui.components.TrackArtwork
 import com.cloudbeat.app.ui.components.TrackRow
 import com.cloudbeat.app.ui.state.MainUiState
-import com.cloudbeat.app.ui.theme.BgBase
-import com.cloudbeat.app.ui.theme.BgCard
-import com.cloudbeat.app.ui.theme.BgElevated
-import com.cloudbeat.app.ui.theme.BrandGreen
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 
 enum class LibraryFilter(val label: String) {
     ALL("All"),
@@ -68,6 +63,7 @@ enum class LibraryFilter(val label: String) {
 fun LibraryScreen(
     uiState: MainUiState,
     onCreatePlaylist: (String, String) -> Unit,
+    onOpenImport: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onOpenSpecialCollection: (String) -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
@@ -82,7 +78,7 @@ fun LibraryScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(BgBase),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = 148.dp)
     ) {
         item {
@@ -96,15 +92,25 @@ fun LibraryScreen(
                 Text(
                     text = "Your Library",
                     style = MaterialTheme.typography.headlineLarge,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onBackground
                 )
-                IconButton(onClick = { showCreateDialog = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Create playlist",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(28.dp)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenImport) {
+                        Icon(
+                            imageVector = Icons.Rounded.FileOpen,
+                            contentDescription = "Import Spotify playlist",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    IconButton(onClick = { showCreateDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Create playlist",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
             }
         }
@@ -122,9 +128,9 @@ fun LibraryScreen(
                         onClick = { selectedFilter = filter },
                         label = { Text(filter.label) },
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = BgCard,
-                            labelColor = TextPrimary,
-                            selectedContainerColor = BrandGreen,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            labelColor = MaterialTheme.colorScheme.onBackground,
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = Color.Black
                         ),
                         border = null,
@@ -173,14 +179,14 @@ fun LibraryScreen(
                         Text(
                             text = playlist.name,
                             style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Playlist • ${playlist.trackCount} songs",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -203,7 +209,7 @@ fun LibraryScreen(
                             "Download tracks for offline listening when you have no signal."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
                     )
                 }
@@ -269,12 +275,12 @@ private fun SpecialCollectionRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onBackground
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -290,8 +296,8 @@ private fun CreatePlaylistDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BgElevated,
-        title = { Text("New playlist", color = TextPrimary) },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("New playlist", color = MaterialTheme.colorScheme.onBackground) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -315,12 +321,12 @@ private fun CreatePlaylistDialog(
                 onClick = { onCreate(name, description) },
                 enabled = name.isNotBlank()
             ) {
-                Text("Create", color = BrandGreen, fontWeight = FontWeight.Bold)
+                Text("Create", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

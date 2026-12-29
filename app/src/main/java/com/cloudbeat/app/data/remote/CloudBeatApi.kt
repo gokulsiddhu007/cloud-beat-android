@@ -8,6 +8,9 @@ import com.cloudbeat.app.data.model.CreatePlaylistPayload
 import com.cloudbeat.app.data.model.ErrorResponse
 import com.cloudbeat.app.data.model.FormatUtils
 import com.cloudbeat.app.data.model.HealthResponse
+import com.cloudbeat.app.data.model.ImportPlaylistItemPayload
+import com.cloudbeat.app.data.model.ImportPlaylistPayload
+import com.cloudbeat.app.data.model.ImportPlaylistResponse
 import com.cloudbeat.app.data.model.PlaylistDto
 import com.cloudbeat.app.data.model.PlaylistResponse
 import com.cloudbeat.app.data.model.PlaylistsResponse
@@ -208,6 +211,41 @@ class CloudBeatApi(
     ) {
         val req = Request.Builder()
             .url("${baseUrl(settings)}/api/playlists/$playlistId/tracks/$trackId")
+            .delete()
+            .withAuth(settings)
+            .build()
+        executeString(req)
+    }
+
+    suspend fun importPlaylist(
+        settings: AppSettings,
+        name: String,
+        description: String,
+        source: String,
+        items: List<ImportPlaylistItemPayload>
+    ): ImportPlaylistResponse {
+        val payload = ImportPlaylistPayload(
+            name = name,
+            description = description,
+            source = source,
+            items = items
+        )
+        val body = json.encodeToString(payload).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(settings)}/api/playlists/import")
+            .post(body)
+            .withAuth(settings)
+            .build()
+        return json.decodeFromString(executeString(req))
+    }
+
+    suspend fun removeMissingTrack(
+        settings: AppSettings,
+        playlistId: String,
+        missingId: String
+    ) {
+        val req = Request.Builder()
+            .url("${baseUrl(settings)}/api/playlists/$playlistId/missing/$missingId")
             .delete()
             .withAuth(settings)
             .build()

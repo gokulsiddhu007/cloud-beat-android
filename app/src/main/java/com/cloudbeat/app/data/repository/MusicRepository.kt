@@ -2,8 +2,11 @@ package com.cloudbeat.app.data.repository
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.cloudbeat.app.data.importing.ImportedTrackItem
+import com.cloudbeat.app.data.importing.PlaylistImporter
 import com.cloudbeat.app.data.local.DownloadDao
 import com.cloudbeat.app.data.local.DownloadEntity
+import com.cloudbeat.app.data.local.MissingTrackEntity
 import com.cloudbeat.app.data.local.PlaylistDao
 import com.cloudbeat.app.data.local.PlaylistEntity
 import com.cloudbeat.app.data.local.PlaylistTrackEntity
@@ -13,6 +16,9 @@ import com.cloudbeat.app.data.local.TrackDao
 import com.cloudbeat.app.data.local.TrackEntity
 import com.cloudbeat.app.data.model.AppSettings
 import com.cloudbeat.app.data.model.HealthResponse
+import com.cloudbeat.app.data.model.ImportPlaylistItemPayload
+import com.cloudbeat.app.data.model.MissingTrack
+import com.cloudbeat.app.data.model.MissingTrackDto
 import com.cloudbeat.app.data.model.Playlist
 import com.cloudbeat.app.data.model.PlaylistDto
 import com.cloudbeat.app.data.model.Track
@@ -50,19 +56,25 @@ class MusicRepository(
 
     val playlists: Flow<List<Playlist>> = combine(
         playlistDao.observePlaylists(),
-        playlistDao.observeAllPlaylistTracks()
-    ) { playlistEntities, links ->
+        playlistDao.observeAllPlaylistTracks(),
+        playlistDao.observeAllMissingTracks()
+    ) { playlistEntities, links, missingEntities ->
         val linksByPlaylist = links.groupBy { it.playlistId }
+        val missingByPlaylist = missingEntities.groupBy { it.playlistId }
         playlistEntities.map { entity ->
             val trackIds = linksByPlaylist[entity.id]
                 .orEmpty()
                 .sortedBy { it.position }
                 .map { it.trackId }
+            val missing = missingByPlaylist[entity.id]
+                .orEmpty()
+                .map { it.toDomain() }
             Playlist(
                 id = entity.id,
                 name = entity.name,
                 description = entity.description,
                 trackIds = trackIds,
+                missingTracks = missing,
                 coverUrl = entity.coverUrl,
                 createdAt = entity.createdAt,
                 updatedAt = entity.updatedAt
@@ -102,7 +114,10 @@ class MusicRepository(
                 )
             }
         }
-        playlistDao.replaceAll(playlistEntities, linkEntities)
+        val missingEntities = remotePlaylists.flatMap { playlist ->
+            playlist.missingTracks.map { it.toEntity() }
+        }
+        playlistDao.replaceAll(playlistEntities, linkEntities, missingEntities)
     }
 
     suspend fun toggleLike(track: Track): Result<Unit> = runCatching {
@@ -193,9 +208,111 @@ class MusicRepository(
         if (settings.isConfigured && !settings.offlineOnly) {
             api.deletePlaylist(settings, playlistId)
         }
+        playlistDao.clearMissingForPlaylist(playlistId)
         playlistDao.clearTracksForPlaylist(playlistId)
         playlistDao.deletePlaylist(playlistId)
     }
+
+    suspend fun importPlaylist(
+        name: String,
+        description: String,
+        items: List<ImportedTrackItem>,
+        source: String = "spotify-import"
+    ): Result<Triple<Playlist, Int, Int>> = runCatching {
+        val trimmedName = name.trim().ifBlank { "Imported Spotify Playlist" }
+        require(items.isNotEmpty()) { "No tracks found to import." }
+
+        val settings = settingsStore.current()
+        if (settings.isConfigured && !settings.offlineOnly) {
+            val response = api.importPlaylist(
+                settings = settings,
+                name = trimmedName,
+                description = description.trim(),
+                source = source,
+                items = items.map {
+                    ImportPlaylistItemPayload(
+                        title = it.title,
+                        artist = it.artist,
+                        album = it.album,
+                        durationMs = it.durationMs
+                    )
+                }
+            )
+            val dto = response.playlist
+            playlistDao.upsertPlaylist(dto.toEntity())
+            playlistDao.upsertPlaylistTracks(
+                dto.trackIds.mapIndexed { idx, trackId ->
+                    PlaylistTrackEntity(dto.id, trackId, idx)
+                }
+            )
+            playlistDao.upsertMissingTracks(dto.missingTracks.map { it.toEntity() })
+            val domain = Playlist(
+                id = dto.id,
+                name = dto.name,
+                description = dto.description,
+                trackIds = dto.trackIds,
+                missingTracks = dto.missingTracks.map { it.toEntity().toDomain() },
+                coverUrl = dto.coverUrl,
+                createdAt = dto.createdAt,
+                updatedAt = dto.updatedAt
+            )
+            Triple(domain, response.matchedCount, response.missingCount)
+        } else {
+            // Local offline fallback: match against Room cache and save playlist + missing list locally
+            val localTracks = tracks.first()
+            val preview = PlaylistImporter.matchItemsLocally(items, localTracks)
+            val id = UUID.randomUUID().toString()
+            val now = Instant.now().toString()
+            playlistDao.upsertPlaylist(
+                PlaylistEntity(
+                    id = id,
+                    name = trimmedName,
+                    description = description.trim().ifBlank { "Imported from Spotify playlist metadata" },
+                    coverUrl = preview.matchedTracks.firstOrNull()?.effectiveArtwork,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+            playlistDao.upsertPlaylistTracks(
+                preview.matchedTracks.mapIndexed { idx, tr ->
+                    PlaylistTrackEntity(id, tr.id, idx)
+                }
+            )
+            val missingEntities = preview.missingItems.map { item ->
+                MissingTrackEntity(
+                    id = UUID.randomUUID().toString(),
+                    playlistId = id,
+                    title = item.title,
+                    artist = item.artist,
+                    album = item.album,
+                    durationMs = item.durationMs,
+                    source = source,
+                    addedAt = now
+                )
+            }
+            playlistDao.upsertMissingTracks(missingEntities)
+            val domain = Playlist(
+                id = id,
+                name = trimmedName,
+                description = description.trim(),
+                trackIds = preview.matchedTracks.map { it.id },
+                missingTracks = missingEntities.map { it.toDomain() },
+                coverUrl = preview.matchedTracks.firstOrNull()?.effectiveArtwork,
+                createdAt = now,
+                updatedAt = now
+            )
+            Triple(domain, preview.matchedTracks.size, missingEntities.size)
+        }
+    }
+
+    suspend fun removeMissingTrack(playlistId: String, missingId: String): Result<Unit> =
+        runCatching {
+            val settings = settingsStore.current()
+            if (settings.isConfigured && !settings.offlineOnly) {
+                api.removeMissingTrack(settings, playlistId, missingId)
+            }
+            playlistDao.deleteMissingTrack(playlistId, missingId)
+        }
 
     suspend fun addTrackToPlaylist(playlistId: String, trackId: String): Result<Unit> =
         runCatching {
@@ -267,8 +384,32 @@ class MusicRepository(
         )
         val entity = dto.toEntity()
         trackDao.upsert(entity)
+        // Best-effort refresh so any auto-matched imported playlist updates immediately
+        runCatching { syncLibrary() }
         entity.toDomain(null, null)
     }
+
+    private fun MissingTrackDto.toEntity() = MissingTrackEntity(
+        id = id,
+        playlistId = playlistId,
+        title = title,
+        artist = artist,
+        album = album,
+        durationMs = durationMs,
+        source = source,
+        addedAt = addedAt
+    )
+
+    private fun MissingTrackEntity.toDomain() = MissingTrack(
+        id = id,
+        playlistId = playlistId,
+        title = title,
+        artist = artist,
+        album = album,
+        durationMs = durationMs,
+        source = source,
+        addedAt = addedAt
+    )
 
     private fun TrackDto.toEntity() = TrackEntity(
         id = id,

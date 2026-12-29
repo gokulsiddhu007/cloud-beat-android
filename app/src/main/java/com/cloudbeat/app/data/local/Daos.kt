@@ -48,6 +48,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_tracks ORDER BY playlistId ASC, position ASC")
     fun observeAllPlaylistTracks(): Flow<List<PlaylistTrackEntity>>
 
+    @Query("SELECT * FROM playlist_missing_tracks ORDER BY playlistId ASC, addedAt ASC")
+    fun observeAllMissingTracks(): Flow<List<MissingTrackEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlaylists(playlists: List<PlaylistEntity>)
 
@@ -57,17 +60,29 @@ interface PlaylistDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlaylistTracks(links: List<PlaylistTrackEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMissingTracks(items: List<MissingTrackEntity>)
+
     @Query("DELETE FROM playlists")
     suspend fun clearPlaylists()
 
     @Query("DELETE FROM playlist_tracks")
     suspend fun clearPlaylistTracks()
 
+    @Query("DELETE FROM playlist_missing_tracks")
+    suspend fun clearMissingTracks()
+
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun deletePlaylist(id: String)
 
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId")
     suspend fun clearTracksForPlaylist(playlistId: String)
+
+    @Query("DELETE FROM playlist_missing_tracks WHERE playlistId = :playlistId")
+    suspend fun clearMissingForPlaylist(playlistId: String)
+
+    @Query("DELETE FROM playlist_missing_tracks WHERE playlistId = :playlistId AND id = :missingId")
+    suspend fun deleteMissingTrack(playlistId: String, missingId: String)
 
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeTrack(playlistId: String, trackId: String)
@@ -78,12 +93,15 @@ interface PlaylistDao {
     @Transaction
     suspend fun replaceAll(
         playlists: List<PlaylistEntity>,
-        links: List<PlaylistTrackEntity>
+        links: List<PlaylistTrackEntity>,
+        missing: List<MissingTrackEntity> = emptyList()
     ) {
+        clearMissingTracks()
         clearPlaylistTracks()
         clearPlaylists()
         if (playlists.isNotEmpty()) upsertPlaylists(playlists)
         if (links.isNotEmpty()) upsertPlaylistTracks(links)
+        if (missing.isNotEmpty()) upsertMissingTracks(missing)
     }
 }
 

@@ -48,12 +48,6 @@ import com.cloudbeat.app.data.model.Track
 import com.cloudbeat.app.ui.components.TrackArtwork
 import com.cloudbeat.app.ui.components.TrackRow
 import com.cloudbeat.app.ui.state.MainUiState
-import com.cloudbeat.app.ui.theme.BgBase
-import com.cloudbeat.app.ui.theme.BgCard
-import com.cloudbeat.app.ui.theme.BgElevated
-import com.cloudbeat.app.ui.theme.BrandGreen
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 import java.util.Calendar
 
 @Composable
@@ -89,7 +83,11 @@ fun HomeScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF1A3A28), BgBase, BgBase),
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.background
+                    ),
                     endY = 640f
                 )
             ),
@@ -106,7 +104,7 @@ fun HomeScreen(
                     Text(
                         text = greeting,
                         style = MaterialTheme.typography.headlineLarge,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -121,9 +119,9 @@ fun HomeScreen(
                             },
                             contentDescription = null,
                             tint = if (uiState.settings.isConfigured && !uiState.settings.offlineOnly) {
-                                BrandGreen
+                                MaterialTheme.colorScheme.primary
                             } else {
-                                TextSecondary
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             modifier = Modifier.size(14.dp)
                         )
@@ -134,7 +132,7 @@ fun HomeScreen(
                                 else -> "Not connected to Cloudflare yet"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -144,14 +142,14 @@ fun HomeScreen(
                             .padding(horizontal = 12.dp)
                             .size(20.dp),
                         strokeWidth = 2.dp,
-                        color = BrandGreen
+                        color = MaterialTheme.colorScheme.primary
                     )
                 } else {
                     IconButton(onClick = onSync) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = "Sync Cloudflare library",
-                            tint = TextPrimary
+                            tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
                 }
@@ -159,7 +157,7 @@ fun HomeScreen(
                     Icon(
                         imageVector = Icons.Rounded.Settings,
                         contentDescription = "Settings",
-                        tint = TextPrimary
+                        tint = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
@@ -255,14 +253,14 @@ fun HomeScreen(
                             Text(
                                 text = playlist.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${playlist.trackCount} songs",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -296,7 +294,7 @@ private fun SectionHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.headlineMedium,
-        color = TextPrimary,
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp)
     )
 }
@@ -312,7 +310,7 @@ private fun QuickAccessTile(
         modifier = modifier
             .height(58.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(BgCard)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable { onClick() },
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -327,7 +325,7 @@ private fun QuickAccessTile(
         Text(
             text = track.title,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = if (isActive) BrandGreen else TextPrimary,
+            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp)
@@ -357,14 +355,14 @@ private fun SquareTrackCard(
         Text(
             text = track.title,
             style = MaterialTheme.typography.titleMedium,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = track.artist,
             style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -380,39 +378,39 @@ private fun ServerSetupCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(BgElevated)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(20.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(BrandGreen.copy(alpha = 0.16f)),
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Rounded.CloudUpload,
                 contentDescription = null,
-                tint = BrandGreen
+                tint = MaterialTheme.colorScheme.primary
             )
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "Connect your Cloudflare storage",
             style = MaterialTheme.typography.titleLarge,
-            color = TextPrimary
+            color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Deploy the included cloudflare-worker backend to R2 + D1, then paste your Worker URL and API key in Settings to stream and upload your music.",
             style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(16.dp))
         Button(
             onClick = onOpenSettings,
             colors = ButtonDefaults.buttonColors(
-                containerColor = BrandGreen,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.Black
             ),
             shape = RoundedCornerShape(50)
@@ -432,26 +430,26 @@ private fun EmptyLibraryCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(BgElevated)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(20.dp)
     ) {
         Text(
             text = "Your cloud library is empty",
             style = MaterialTheme.typography.titleLarge,
-            color = TextPrimary
+            color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Upload your first MP3, M4A, or FLAC track directly to Cloudflare R2 from your phone.",
             style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = onOpenUpload,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = BrandGreen,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color.Black
                 ),
                 shape = RoundedCornerShape(50)
@@ -461,8 +459,8 @@ private fun EmptyLibraryCard(
             Button(
                 onClick = onSync,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = BgCard,
-                    contentColor = TextPrimary
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ),
                 shape = RoundedCornerShape(50)
             ) {

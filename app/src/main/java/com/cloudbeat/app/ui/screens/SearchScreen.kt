@@ -39,11 +39,7 @@ import com.cloudbeat.app.data.model.Playlist
 import com.cloudbeat.app.data.model.Track
 import com.cloudbeat.app.ui.components.TrackRow
 import com.cloudbeat.app.ui.state.MainUiState
-import com.cloudbeat.app.ui.theme.BgBase
-import com.cloudbeat.app.ui.theme.BgCard
 import com.cloudbeat.app.ui.theme.GenreColors
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 
 private val DefaultGenres = listOf(
     "Pop", "Hip-Hop", "Rock", "Electronic",
@@ -84,7 +80,7 @@ fun SearchScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(BgBase),
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = 148.dp)
     ) {
         item {
@@ -92,7 +88,7 @@ fun SearchScreen(
                 Text(
                     text = "Search",
                     style = MaterialTheme.typography.headlineLarge,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 OutlinedTextField(
@@ -102,10 +98,10 @@ fun SearchScreen(
                         if (it.isNotBlank()) selectedGenre = null
                     },
                     placeholder = {
-                        Text("Songs, artists, albums, or lyrics", color = TextSecondary)
+                        Text("Songs, artists, albums, or lyrics", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                     leadingIcon = {
-                        Icon(Icons.Rounded.Search, contentDescription = null, tint = BgBase)
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = Color(0xFF121212))
                     },
                     trailingIcon = {
                         if (query.isNotEmpty() || selectedGenre != null) {
@@ -113,7 +109,7 @@ fun SearchScreen(
                                 query = ""
                                 selectedGenre = null
                             }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = BgBase)
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = Color(0xFF121212))
                             }
                         }
                     },
@@ -125,8 +121,8 @@ fun SearchScreen(
                         focusedTextColor = Color.Black,
                         unfocusedTextColor = Color.Black,
                         cursorColor = Color.Black,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -138,7 +134,7 @@ fun SearchScreen(
                 Text(
                     text = "Browse genres",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp)
                 )
                 Column(
@@ -201,16 +197,16 @@ fun SearchScreen(
                             "Results (${filteredTracks.size})"
                         },
                         style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     if (selectedGenre != null) {
                         Text(
                             text = "All genres",
                             style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(BgCard)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { selectedGenre = null }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         )
@@ -223,7 +219,7 @@ fun SearchScreen(
                     Text(
                         text = "No matching tracks found.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
                     )
                 }

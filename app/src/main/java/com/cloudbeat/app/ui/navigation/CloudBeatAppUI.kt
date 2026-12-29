@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -45,6 +46,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.cloudbeat.app.ui.components.MiniPlayer
 import com.cloudbeat.app.ui.screens.HomeScreen
+import com.cloudbeat.app.ui.screens.ImportPlaylistScreen
 import com.cloudbeat.app.ui.screens.LibraryScreen
 import com.cloudbeat.app.ui.screens.NowPlayingScreen
 import com.cloudbeat.app.ui.screens.PlaylistDetailScreen
@@ -52,10 +54,7 @@ import com.cloudbeat.app.ui.screens.SearchScreen
 import com.cloudbeat.app.ui.screens.SettingsScreen
 import com.cloudbeat.app.ui.screens.UploadScreen
 import com.cloudbeat.app.ui.state.MainViewModel
-import com.cloudbeat.app.ui.theme.BgBase
-import com.cloudbeat.app.ui.theme.BgBlack
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
+import com.cloudbeat.app.ui.theme.LocalCloudBeatColors
 
 private data class BottomTab(val route: String, val label: String, val icon: ImageVector)
 
@@ -91,9 +90,11 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(BgBase)) {
+    val palette = LocalCloudBeatColors.current
+
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Scaffold(
-            containerColor = BgBase,
+            containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
                 SnackbarHost(
                     hostState = snackbarHostState,
@@ -106,7 +107,11 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         .fillMaxWidth()
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, BgBlack.copy(alpha = 0.94f), BgBlack)
+                                colors = listOf(
+                                    Color.Transparent,
+                                    palette.bgChrome.copy(alpha = 0.94f),
+                                    palette.bgChrome
+                                )
                             )
                         )
                         .navigationBarsPadding()
@@ -134,10 +139,10 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
                                 label = { Text(tab.label) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = TextPrimary,
-                                    selectedTextColor = TextPrimary,
-                                    unselectedIconColor = TextSecondary,
-                                    unselectedTextColor = TextSecondary,
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.onBackground,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     indicatorColor = Color.Transparent
                                 )
                             )
@@ -182,12 +187,25 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                     LibraryScreen(
                         uiState = uiState,
                         onCreatePlaylist = viewModel::createPlaylist,
+                        onOpenImport = { navController.navigate("import") },
                         onOpenPlaylist = { id -> navController.navigate("playlist/$id") },
                         onOpenSpecialCollection = { kind -> navController.navigate("collection/$kind") },
                         onPlayTracks = viewModel::playTracks,
                         onToggleLike = viewModel::toggleLike,
                         onToggleDownload = viewModel::toggleDownload,
                         onAddToPlaylist = { pl, tr -> viewModel.addTrackToPlaylist(pl.id, tr, pl.name) }
+                    )
+                }
+
+                composable("import") {
+                    ImportPlaylistScreen(
+                        uiState = uiState,
+                        onBack = { navController.popBackStack() },
+                        onImport = viewModel::importPlaylist,
+                        onImportedNavigate = { createdId ->
+                            navController.popBackStack()
+                            navController.navigate("playlist/$createdId")
+                        }
                     )
                 }
 
@@ -213,7 +231,8 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                             )
                         },
                         onOpenSettings = { navController.navigate("settings") },
-                        onClearMessages = viewModel::clearUploadMessages
+                        onClearMessages = viewModel::clearUploadMessages,
+                        onConsumePrefill = viewModel::consumeUploadPrefill
                     )
                 }
 
@@ -224,6 +243,8 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         onSaveAndTest = viewModel::saveServerAndTest,
                         onSetOfflineOnly = viewModel::setOfflineOnly,
                         onSetAutoCache = viewModel::setAutoCache,
+                        onSetThemeMode = viewModel::setThemeMode,
+                        onSetAccentPreset = viewModel::setAccentPreset,
                         onClearStreamCache = viewModel::clearStreamCache,
                         onClearOfflineDownloads = viewModel::clearOfflineDownloads,
                         onRefreshStorage = viewModel::refreshStorageStats
@@ -244,6 +265,7 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         tracks = playlistTracks,
                         uiState = uiState,
                         canDeletePlaylist = playlist != null,
+                        missingTracks = playlist?.missingTracks.orEmpty(),
                         onBack = { navController.popBackStack() },
                         onPlayTracks = viewModel::playTracks,
                         onShufflePlay = { list ->
@@ -259,7 +281,14 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         onToggleLike = viewModel::toggleLike,
                         onToggleDownload = viewModel::toggleDownload,
                         onAddToPlaylist = { pl, tr -> viewModel.addTrackToPlaylist(pl.id, tr, pl.name) },
-                        onRemoveFromPlaylist = { tr -> viewModel.removeTrackFromPlaylist(playlistId, tr.id) }
+                        onRemoveFromPlaylist = { tr -> viewModel.removeTrackFromPlaylist(playlistId, tr.id) },
+                        onUploadMissingTrack = { missing ->
+                            viewModel.setUploadPrefill(missing.title, missing.artist, missing.album)
+                            navigateTab("upload")
+                        },
+                        onDismissMissingTrack = { missing ->
+                            viewModel.removeMissingTrack(playlistId, missing.id)
+                        }
                     )
                 }
 

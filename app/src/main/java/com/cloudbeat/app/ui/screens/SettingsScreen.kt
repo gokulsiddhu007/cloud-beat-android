@@ -1,7 +1,10 @@
 package com.cloudbeat.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,15 +16,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,15 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.cloudbeat.app.data.model.AccentPreset
+import com.cloudbeat.app.data.model.AppThemeMode
 import com.cloudbeat.app.data.model.FormatUtils
 import com.cloudbeat.app.ui.state.MainUiState
-import com.cloudbeat.app.ui.theme.BgBase
-import com.cloudbeat.app.ui.theme.BgElevated
-import com.cloudbeat.app.ui.theme.BrandGreen
-import com.cloudbeat.app.ui.theme.DangerRed
-import com.cloudbeat.app.ui.theme.DividerSubtle
-import com.cloudbeat.app.ui.theme.TextPrimary
-import com.cloudbeat.app.ui.theme.TextSecondary
 
 @Composable
 fun SettingsScreen(
@@ -62,6 +64,8 @@ fun SettingsScreen(
     onSaveAndTest: (String, String) -> Unit,
     onSetOfflineOnly: (Boolean) -> Unit,
     onSetAutoCache: (Boolean) -> Unit,
+    onSetThemeMode: (AppThemeMode) -> Unit,
+    onSetAccentPreset: (AccentPreset) -> Unit,
     onClearStreamCache: () -> Unit,
     onClearOfflineDownloads: () -> Unit,
     onRefreshStorage: () -> Unit,
@@ -73,10 +77,19 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) { onRefreshStorage() }
 
+    val primary = MaterialTheme.colorScheme.primary
+    val bgBase = MaterialTheme.colorScheme.background
+    val bgSurface = MaterialTheme.colorScheme.surface
+    val bgCard = MaterialTheme.colorScheme.surfaceVariant
+    val textPrimary = MaterialTheme.colorScheme.onBackground
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val outline = MaterialTheme.colorScheme.outline
+    val danger = MaterialTheme.colorScheme.error
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(BgBase),
+            .background(bgBase),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 156.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -86,13 +99,100 @@ fun SettingsScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = TextPrimary
+                        tint = textPrimary
                     )
                 }
                 Text(
                     text = "Settings",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary
+                    color = textPrimary
+                )
+            }
+        }
+
+        // Appearance card (Theme mode + Accent preset)
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(bgSurface)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Appearance",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = textPrimary
+                )
+                Text(
+                    text = "Theme mode",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = textSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        val selected = mode == uiState.settings.themeMode
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSetThemeMode(mode) },
+                            label = { Text(mode.label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = bgCard,
+                                labelColor = textPrimary,
+                                selectedContainerColor = primary,
+                                selectedLabelColor = Color.Black
+                            ),
+                            border = null,
+                            shape = RoundedCornerShape(50)
+                        )
+                    }
+                }
+                Text(
+                    text = "Accent color",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = textSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    AccentPreset.entries.forEach { preset ->
+                        val swatchColor = Color(preset.colorHex)
+                        val selected = preset == uiState.settings.accentPreset
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(swatchColor)
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(2.5.dp, textPrimary, CircleShape)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .clickable { onSetAccentPreset(preset) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = preset.label,
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = "Active: ${uiState.settings.themeMode.label} • ${uiState.settings.accentPreset.label}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = textSecondary
                 )
             }
         }
@@ -102,19 +202,19 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(BgElevated)
+                    .background(bgSurface)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = "Cloudflare Worker Server",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
+                    color = textPrimary
                 )
                 Text(
                     text = "Enter your deployed Worker URL (e.g. https://cloud-beat-worker.your-name.workers.dev) and optional API key.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
+                    color = textSecondary
                 )
                 OutlinedTextField(
                     value = serverUrl,
@@ -144,7 +244,7 @@ fun SettingsScreen(
                     onClick = { onSaveAndTest(serverUrl, apiKey) },
                     enabled = !uiState.isTestingConnection,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = BrandGreen,
+                        containerColor = primary,
                         contentColor = Color.Black
                     ),
                     shape = RoundedCornerShape(50),
@@ -165,7 +265,7 @@ fun SettingsScreen(
                     Text(
                         text = status,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (ok) BrandGreen else DangerRed
+                        color = if (ok) primary else danger
                     )
                 }
             }
@@ -176,14 +276,14 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(BgElevated)
+                    .background(bgSurface)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = "Playback & Caching",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
+                    color = textPrimary
                 )
                 ToggleSettingRow(
                     title = "Offline-only mode",
@@ -191,7 +291,7 @@ fun SettingsScreen(
                     checked = uiState.settings.offlineOnly,
                     onCheckedChange = onSetOfflineOnly
                 )
-                HorizontalDivider(color = DividerSubtle)
+                HorizontalDivider(color = outline)
                 ToggleSettingRow(
                     title = "Auto-cache streamed audio",
                     subtitle = "Keep up to 500 MB of recently streamed songs cached locally.",
@@ -206,14 +306,14 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(BgElevated)
+                    .background(bgSurface)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = "Local Storage",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
+                    color = textPrimary
                 )
                 StorageStatRow(
                     label = "Streaming cache",
@@ -233,7 +333,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(50)
                     ) {
-                        Text("Clear cache", color = TextPrimary)
+                        Text("Clear cache", color = textPrimary)
                     }
                     OutlinedButton(
                         onClick = onClearOfflineDownloads,
@@ -243,11 +343,11 @@ fun SettingsScreen(
                         Icon(
                             Icons.Rounded.DeleteSweep,
                             contentDescription = null,
-                            tint = DangerRed,
+                            tint = danger,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Delete offline", color = DangerRed)
+                        Text("Delete offline", color = danger)
                     }
                 }
             }
@@ -268,15 +368,15 @@ private fun ToggleSettingRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.Black,
-                checkedTrackColor = BrandGreen
+                checkedTrackColor = MaterialTheme.colorScheme.primary
             )
         )
     }
@@ -288,7 +388,7 @@ private fun StorageStatRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
     }
 }
