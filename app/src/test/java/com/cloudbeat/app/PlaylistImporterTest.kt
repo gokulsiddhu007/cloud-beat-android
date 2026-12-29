@@ -10,11 +10,9 @@ class PlaylistImporterTest {
 
     @Test
     fun parsesExportifyCsvWithQuotesBomAndMultiArtist() {
-        val csv = """
-            Track URI,Track Name,Artist Name(s),Album Name,Duration (ms)
-            spotify:track:1,"Hello, World",Luna Vance;Kairo,After Hours,222000
-            spotify:track:2,"Quote ""Song""",Tariq Noor,"Desert, Vol. 1",195000
-        """.trimIndent()
+        val csv = "Track URI,Track Name,Artist Name(s),Album Name,Duration (ms)\n" +
+            "spotify:track:1,\"Hello, World\",Luna Vance;Kairo,After Hours,222000\n" +
+            "spotify:track:2,\"Quote \"\"Song\"\"\",Tariq Noor,\"Desert, Vol. 1\",195000"
 
         val results = PlaylistImporter.parseAuto("\uFEFF$csv", "road_trip.csv")
         assertEquals(1, results.size)
