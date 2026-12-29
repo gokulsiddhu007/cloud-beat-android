@@ -1,0 +1,29 @@
+name = "cloud-beat-worker"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# Create your R2 bucket first:
+#   npx wrangler r2 bucket create cloud-beat-audio
+[[r2_buckets]]
+binding = "AUDIO_BUCKET"
+bucket_name = "cloud-beat-audio"
+
+# Create your D1 database first:
+#   npx wrangler d1 create cloud-beat-db
+# Then replace database_id below with the ID returned by Wrangler.
+[[d1_databases]]
+binding = "DB"
+database_name = "cloud-beat-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+# Set to "true" only if you want GET endpoints (track listing & streaming)
+# to be readable without Authorization header. Writes ALWAYS require API_KEY.
+ALLOW_PUBLIC_READ = "false"
+# Set to "true" ONLY for local testing without an API_KEY secret.
+ALLOW_UNAUTHENTICATED_DEV = "false"
+# Maximum audio upload size in MB (Cloudflare Workers free tier request cap is 100 MB).
+MAX_UPLOAD_MB = "95"
+
+# Store your secret API key via Wrangler (never commit secrets here):
+#   npx wrangler secret put API_KEY

@@ -1,0 +1,247 @@
+package com.cloudbeat.app.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddToQueue
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.cloudbeat.app.data.model.DownloadProgress
+import com.cloudbeat.app.data.model.FormatUtils
+import com.cloudbeat.app.data.model.Playlist
+import com.cloudbeat.app.data.model.Track
+import com.cloudbeat.app.ui.theme.BgCard
+import com.cloudbeat.app.ui.theme.BrandGreen
+import com.cloudbeat.app.ui.theme.DangerRed
+import com.cloudbeat.app.ui.theme.TextPrimary
+import com.cloudbeat.app.ui.theme.TextSecondary
+
+@Composable
+fun TrackRow(
+    track: Track,
+    isCurrentTrack: Boolean,
+    downloadProgress: DownloadProgress?,
+    playlists: List<Playlist>,
+    onClick: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleDownload: () -> Unit,
+    onAddToPlaylist: (Playlist) -> Unit,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    onDeleteTrack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    var playlistMenuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TrackArtwork(
+            imageUrl = track.effectiveArtwork,
+            seed = track.id,
+            contentDescription = track.title,
+            modifier = Modifier.size(50.dp),
+            cornerRadius = 6.dp,
+            iconSize = 22.dp
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isCurrentTrack) BrandGreen else TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (downloadProgress?.isActive == true) {
+                    CircularProgressIndicator(
+                        progress = { downloadProgress.fraction.coerceIn(0.05f, 1f) },
+                        modifier = Modifier.size(12.dp),
+                        color = BrandGreen,
+                        strokeWidth = 2.dp
+                    )
+                } else if (track.isDownloaded) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "Downloaded offline",
+                        tint = BrandGreen,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                Text(
+                    text = buildString {
+                        append(track.artist)
+                        if (track.durationMs > 0L) {
+                            append(" • ")
+                            append(FormatUtils.formatDuration(track.durationMs))
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (track.isLiked) {
+            IconButton(
+                onClick = onToggleLike,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Favorite,
+                    contentDescription = "Liked",
+                    tint = BrandGreen,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        Box {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "Track options",
+                    tint = TextSecondary
+                )
+            }
+
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                containerColor = BgCard
+            ) {
+                DropdownMenuItem(
+                    text = { Text(if (track.isLiked) "Remove from Liked Songs" else "Like song") },
+                    leadingIcon = {
+                        Icon(
+                            if (track.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = null,
+                            tint = if (track.isLiked) BrandGreen else TextPrimary
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onToggleLike()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(if (track.isDownloaded) "Remove offline download" else "Download for offline")
+                    },
+                    leadingIcon = {
+                        Icon(
+                            if (track.isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.DownloadForOffline,
+                            contentDescription = null,
+                            tint = if (track.isDownloaded) BrandGreen else TextPrimary
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onToggleDownload()
+                    }
+                )
+                if (playlists.isNotEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("Add to playlist") },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.AddToQueue, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            playlistMenuExpanded = true
+                        }
+                    )
+                }
+                if (onRemoveFromPlaylist != null) {
+                    DropdownMenuItem(
+                        text = { Text("Remove from playlist") },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onRemoveFromPlaylist()
+                        }
+                    )
+                }
+                if (onDeleteTrack != null) {
+                    DropdownMenuItem(
+                        text = { Text("Delete from Cloudflare", color = DangerRed) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = DangerRed
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onDeleteTrack()
+                        }
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = playlistMenuExpanded,
+                onDismissRequest = { playlistMenuExpanded = false },
+                containerColor = BgCard
+            ) {
+                playlists.forEach { playlist ->
+                    DropdownMenuItem(
+                        text = { Text(playlist.name) },
+                        onClick = {
+                            playlistMenuExpanded = false
+                            onAddToPlaylist(playlist)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}

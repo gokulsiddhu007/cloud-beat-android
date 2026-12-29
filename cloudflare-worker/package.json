@@ -1,0 +1,20 @@
+{
+  "name": "cloud-beat-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker + R2 + D1 backend API for CloudBeat Android music streaming app.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute cloud-beat-db --remote --file=./schema.sql",
+    "db:init:local": "wrangler d1 execute cloud-beat-db --local --file=./schema.sql",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/worker.test.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250109.0",
+    "typescript": "^5.7.3",
+    "wrangler": "^3.101.0"
+  }
+}

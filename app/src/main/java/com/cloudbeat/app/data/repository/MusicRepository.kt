@@ -1,0 +1,319 @@
+package com.cloudbeat.app.data.repository
+
+import android.content.ContentResolver
+import android.net.Uri
+import com.cloudbeat.app.data.local.DownloadDao
+import com.cloudbeat.app.data.local.DownloadEntity
+import com.cloudbeat.app.data.local.PlaylistDao
+import com.cloudbeat.app.data.local.PlaylistEntity
+import com.cloudbeat.app.data.local.PlaylistTrackEntity
+import com.cloudbeat.app.data.local.RecentPlayDao
+import com.cloudbeat.app.data.local.RecentPlayEntity
+import com.cloudbeat.app.data.local.TrackDao
+import com.cloudbeat.app.data.local.TrackEntity
+import com.cloudbeat.app.data.model.AppSettings
+import com.cloudbeat.app.data.model.HealthResponse
+import com.cloudbeat.app.data.model.Playlist
+import com.cloudbeat.app.data.model.PlaylistDto
+import com.cloudbeat.app.data.model.Track
+import com.cloudbeat.app.data.model.TrackDto
+import com.cloudbeat.app.data.model.UpdateTrackPayload
+import com.cloudbeat.app.data.preferences.SettingsStore
+import com.cloudbeat.app.data.remote.CloudBeatApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import java.io.File
+import java.time.Instant
+import java.util.UUID
+
+class MusicRepository(
+    private val api: CloudBeatApi,
+    private val trackDao: TrackDao,
+    private val playlistDao: PlaylistDao,
+    private val downloadDao: DownloadDao,
+    private val recentPlayDao: RecentPlayDao,
+    private val settingsStore: SettingsStore
+) {
+    val tracks: Flow<List<Track>> = combine(
+        trackDao.observeAll(),
+        downloadDao.observeAll()
+    ) { entities, downloads ->
+        val downloadMap = downloads.associateBy { it.trackId }
+        entities.map { entity ->
+            val dl = downloadMap[entity.id]
+            val validAudio = dl?.localAudioPath?.takeIf { File(it).exists() }
+            val validCover = dl?.localCoverPath?.takeIf { File(it).exists() }
+            entity.toDomain(validAudio, validCover)
+        }
+    }
+
+    val playlists: Flow<List<Playlist>> = combine(
+        playlistDao.observePlaylists(),
+        playlistDao.observeAllPlaylistTracks()
+    ) { playlistEntities, links ->
+        val linksByPlaylist = links.groupBy { it.playlistId }
+        playlistEntities.map { entity ->
+            val trackIds = linksByPlaylist[entity.id]
+                .orEmpty()
+                .sortedBy { it.position }
+                .map { it.trackId }
+            Playlist(
+                id = entity.id,
+                name = entity.name,
+                description = entity.description,
+                trackIds = trackIds,
+                coverUrl = entity.coverUrl,
+                createdAt = entity.createdAt,
+                updatedAt = entity.updatedAt
+            )
+        }
+    }
+
+    val recentTrackIds: Flow<List<String>> = combine(
+        recentPlayDao.observeRecent(),
+        trackDao.observeAll()
+    ) { recents, allTracks ->
+        val trackSet = allTracks.mapTo(HashSet()) { it.id }
+        recents.map { it.trackId }.filter { it in trackSet }
+    }
+
+    val downloads: Flow<List<DownloadEntity>> = downloadDao.observeAll()
+
+    suspend fun testConnection(settings: AppSettings): Result<HealthResponse> =
+        runCatching { api.testConnection(settings) }
+
+    suspend fun syncLibrary(): Result<Unit> = runCatching {
+        val settings = settingsStore.current()
+        if (!settings.isConfigured || settings.offlineOnly) {
+            return@runCatching
+        }
+        val remoteTracks = api.listTracks(settings)
+        val remotePlaylists = api.listPlaylists(settings)
+
+        trackDao.replaceAll(remoteTracks.map { it.toEntity() })
+        val playlistEntities = remotePlaylists.map { it.toEntity() }
+        val linkEntities = remotePlaylists.flatMap { playlist ->
+            playlist.trackIds.mapIndexed { index, trackId ->
+                PlaylistTrackEntity(
+                    playlistId = playlist.id,
+                    trackId = trackId,
+                    position = index
+                )
+            }
+        }
+        playlistDao.replaceAll(playlistEntities, linkEntities)
+    }
+
+    suspend fun toggleLike(track: Track): Result<Unit> = runCatching {
+        val newLiked = !track.isLiked
+        trackDao.setLiked(track.id, newLiked)
+        val settings = settingsStore.current()
+        if (settings.isConfigured && !settings.offlineOnly) {
+            runCatching {
+                api.updateTrack(settings, track.id, UpdateTrackPayload(isLiked = newLiked))
+            }.onFailure {
+                // Revert optimistic toggle if server rejected it
+                trackDao.setLiked(track.id, track.isLiked)
+                throw it
+            }
+        }
+    }
+
+    suspend fun updateLyrics(trackId: String, lyrics: String): Result<Unit> = runCatching {
+        trackDao.setLyrics(trackId, lyrics)
+        val settings = settingsStore.current()
+        if (settings.isConfigured && !settings.offlineOnly) {
+            api.updateTrack(settings, trackId, UpdateTrackPayload(lyrics = lyrics))
+        }
+    }
+
+    suspend fun deleteTrack(trackId: String): Result<Unit> = runCatching {
+        val settings = settingsStore.current()
+        if (settings.isConfigured && !settings.offlineOnly) {
+            api.deleteTrack(settings, trackId)
+        }
+        trackDao.deleteById(trackId)
+    }
+
+    suspend fun createPlaylist(name: String, description: String): Result<Playlist> = runCatching {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "Playlist name cannot be empty." }
+        val settings = settingsStore.current()
+        val now = Instant.now().toString()
+        val entity = if (settings.isConfigured && !settings.offlineOnly) {
+            api.createPlaylist(settings, trimmed, description.trim()).toEntity()
+        } else {
+            PlaylistEntity(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                description = description.trim(),
+                coverUrl = null,
+                createdAt = now,
+                updatedAt = now
+            )
+        }
+        playlistDao.upsertPlaylist(entity)
+        Playlist(
+            id = entity.id,
+            name = entity.name,
+            description = entity.description,
+            trackIds = emptyList(),
+            coverUrl = entity.coverUrl,
+            createdAt = entity.createdAt,
+            updatedAt = entity.updatedAt
+        )
+    }
+
+    suspend fun renamePlaylist(playlistId: String, name: String, description: String): Result<Unit> =
+        runCatching {
+            val trimmed = name.trim()
+            require(trimmed.isNotEmpty()) { "Playlist name cannot be empty." }
+            val settings = settingsStore.current()
+            if (settings.isConfigured && !settings.offlineOnly) {
+                api.renamePlaylist(settings, playlistId, trimmed, description.trim())
+            }
+            val current = playlists.first().firstOrNull { it.id == playlistId }
+            if (current != null) {
+                playlistDao.upsertPlaylist(
+                    PlaylistEntity(
+                        id = current.id,
+                        name = trimmed,
+                        description = description.trim(),
+                        coverUrl = current.coverUrl,
+                        createdAt = current.createdAt,
+                        updatedAt = Instant.now().toString()
+                    )
+                )
+            }
+        }
+
+    suspend fun deletePlaylist(playlistId: String): Result<Unit> = runCatching {
+        val settings = settingsStore.current()
+        if (settings.isConfigured && !settings.offlineOnly) {
+            api.deletePlaylist(settings, playlistId)
+        }
+        playlistDao.clearTracksForPlaylist(playlistId)
+        playlistDao.deletePlaylist(playlistId)
+    }
+
+    suspend fun addTrackToPlaylist(playlistId: String, trackId: String): Result<Unit> =
+        runCatching {
+            val settings = settingsStore.current()
+            if (settings.isConfigured && !settings.offlineOnly) {
+                api.addTrackToPlaylist(settings, playlistId, trackId)
+            }
+            val nextPos = playlistDao.maxPosition(playlistId) + 1
+            playlistDao.upsertPlaylistTracks(
+                listOf(PlaylistTrackEntity(playlistId, trackId, nextPos))
+            )
+        }
+
+    suspend fun removeTrackFromPlaylist(playlistId: String, trackId: String): Result<Unit> =
+        runCatching {
+            val settings = settingsStore.current()
+            if (settings.isConfigured && !settings.offlineOnly) {
+                api.removeTrackFromPlaylist(settings, playlistId, trackId)
+            }
+            playlistDao.removeTrack(playlistId, trackId)
+        }
+
+    suspend fun markPlayed(trackId: String) {
+        recentPlayDao.upsert(RecentPlayEntity(trackId, System.currentTimeMillis()))
+        val settings = settingsStore.current()
+        if (settings.isConfigured && !settings.offlineOnly) {
+            runCatching { api.recordPlay(settings, trackId) }
+        }
+    }
+
+    suspend fun uploadTrack(
+        resolver: ContentResolver,
+        audioUri: Uri,
+        audioFileName: String,
+        audioMimeType: String,
+        audioSizeBytes: Long,
+        coverUri: Uri?,
+        coverFileName: String?,
+        coverMimeType: String?,
+        title: String,
+        artist: String,
+        album: String,
+        genre: String,
+        durationMs: Long,
+        lyrics: String,
+        onProgress: (Float) -> Unit
+    ): Result<Track> = runCatching {
+        val settings = settingsStore.current()
+        if (!settings.isConfigured) {
+            throw IllegalStateException("Set your Cloudflare Worker URL in Settings before uploading.")
+        }
+        val dto = api.uploadTrack(
+            settings = settings,
+            resolver = resolver,
+            audioUri = audioUri,
+            audioFileName = audioFileName,
+            audioMimeType = audioMimeType,
+            audioSizeBytes = audioSizeBytes,
+            coverUri = coverUri,
+            coverFileName = coverFileName,
+            coverMimeType = coverMimeType,
+            title = title,
+            artist = artist,
+            album = album,
+            genre = genre,
+            durationMs = durationMs,
+            lyrics = lyrics,
+            onProgress = onProgress
+        )
+        val entity = dto.toEntity()
+        trackDao.upsert(entity)
+        entity.toDomain(null, null)
+    }
+
+    private fun TrackDto.toEntity() = TrackEntity(
+        id = id,
+        title = title,
+        artist = artist,
+        album = album,
+        genre = genre,
+        durationMs = durationMs,
+        mimeType = mimeType,
+        fileSizeBytes = fileSizeBytes,
+        streamUrl = streamUrl,
+        coverUrl = coverUrl,
+        lyrics = lyrics,
+        isLiked = isLiked,
+        playCount = playCount,
+        lastPlayedAt = lastPlayedAt,
+        createdAt = createdAt
+    )
+
+    private fun TrackEntity.toDomain(localAudio: String?, localCover: String?) = Track(
+        id = id,
+        title = title,
+        artist = artist,
+        album = album,
+        genre = genre,
+        durationMs = durationMs,
+        mimeType = mimeType,
+        fileSizeBytes = fileSizeBytes,
+        streamUrl = streamUrl,
+        coverUrl = coverUrl,
+        lyrics = lyrics,
+        isLiked = isLiked,
+        playCount = playCount,
+        lastPlayedAt = lastPlayedAt,
+        createdAt = createdAt,
+        localAudioPath = localAudio,
+        localCoverPath = localCover
+    )
+
+    private fun PlaylistDto.toEntity() = PlaylistEntity(
+        id = id,
+        name = name,
+        description = description,
+        coverUrl = coverUrl,
+        createdAt = createdAt,
+        updatedAt = updatedAt
+    )
+}
