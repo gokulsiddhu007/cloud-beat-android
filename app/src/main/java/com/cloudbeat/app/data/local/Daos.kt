@@ -15,6 +15,12 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): TrackEntity?
 
+    @Query("SELECT COUNT(*) FROM tracks")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreAll(tracks: List<TrackEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(tracks: List<TrackEntity>)
 
@@ -50,6 +56,12 @@ interface PlaylistDao {
 
     @Query("SELECT * FROM playlist_missing_tracks ORDER BY playlistId ASC, addedAt ASC")
     fun observeAllMissingTracks(): Flow<List<MissingTrackEntity>>
+
+    @Query("SELECT COUNT(*) FROM playlists")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnorePlaylists(playlists: List<PlaylistEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlaylists(playlists: List<PlaylistEntity>)

@@ -63,7 +63,9 @@ data class MainUiState(
     val uploadState: UploadUiState = UploadUiState(),
     val isImporting: Boolean = false,
     val importError: String? = null,
-    val uploadPrefill: UploadPrefill? = null
+    val uploadPrefill: UploadPrefill? = null,
+    val onlineSearchResults: List<Track> = emptyList(),
+    val isSearchingOnline: Boolean = false
 )
 
 class MainViewModel(
@@ -79,6 +81,7 @@ class MainViewModel(
     private val uploadState = MutableStateFlow(UploadUiState())
     private val importStatus = MutableStateFlow<Pair<Boolean, String?>>(false to null)
     private val uploadPrefill = MutableStateFlow<UploadPrefill?>(null)
+    private val onlineSearch = MutableStateFlow<Pair<Boolean, List<Track>>>(false to emptyList())
 
     private val libraryFlow = combine(
         container.repository.tracks,
@@ -118,9 +121,10 @@ class MainViewModel(
         storageStats,
         uploadState,
         importStatus,
-        uploadPrefill
-    ) { storage, upload, imp, prefill ->
-        ExtraSnapshot(storage, upload, imp.first, imp.second, prefill)
+        uploadPrefill,
+        onlineSearch
+    ) { storage, upload, imp, prefill, online ->
+        ExtraSnapshot(storage, upload, imp.first, imp.second, prefill, online.first, online.second)
     }
 
     val uiState: StateFlow<MainUiState> = combine(
@@ -146,7 +150,9 @@ class MainViewModel(
             uploadState = extra.upload,
             isImporting = extra.isImporting,
             importError = extra.importError,
-            uploadPrefill = extra.prefill
+            uploadPrefill = extra.prefill,
+            onlineSearchResults = extra.onlineResults,
+            isSearchingOnline = extra.isSearchingOnline
         )
     }.stateIn(
         scope = viewModelScope,
@@ -157,22 +163,52 @@ class MainViewModel(
     init {
         refreshStorageStats()
         viewModelScope.launch {
+            // Always seed verified royalty-free starter songs so the app has music immediately
+            container.repository.seedPreloadedIfEmpty()
             val currentSettings = container.settingsStore.current()
-            if (currentSettings.isConfigured && !currentSettings.offlineOnly) {
-                syncLibrary(silent = true)
+            if (!currentSettings.offlineOnly) {
+                if (currentSettings.isConfigured) {
+                    syncLibrary(silent = true)
+                }
+                // Fetch fresh free trending tracks from Audius in the background
+                refreshFreeCatalog(silent = true)
             }
+        }
+    }
+
+    fun refreshFreeCatalog(silent: Boolean = false) {
+        viewModelScope.launch {
+            val settings = container.settingsStore.current()
+            if (settings.offlineOnly) {
+                if (!silent) showMessage("Turn off Offline-only mode to load trending songs.")
+                return@launch
+            }
+            isSyncing.value = true
+            container.repository.refreshFreeCatalog()
+                .onSuccess { count ->
+                    if (!silent) {
+                        showMessage(
+                            if (count > 0) "Loaded $count trending free songs."
+                            else "Preloaded starter songs are ready."
+                        )
+                    }
+                }
+                .onFailure {
+                    if (!silent) showMessage("Could not reach free catalog. Starter tracks are ready.")
+                }
+            isSyncing.value = false
         }
     }
 
     fun syncLibrary(silent: Boolean = false) {
         viewModelScope.launch {
             val settings = container.settingsStore.current()
-            if (!settings.isConfigured) {
-                if (!silent) showMessage("Configure your Cloudflare Worker URL in Settings.")
-                return@launch
-            }
             if (settings.offlineOnly) {
                 if (!silent) showMessage("Offline-only mode is active.")
+                return@launch
+            }
+            if (!settings.isConfigured) {
+                refreshFreeCatalog(silent = silent)
                 return@launch
             }
             isSyncing.value = true
@@ -187,7 +223,37 @@ class MainViewModel(
         }
     }
 
+    fun searchOnline(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            onlineSearch.value = false to emptyList()
+            return
+        }
+        viewModelScope.launch {
+            onlineSearch.value = true to onlineSearch.value.second
+            container.repository.searchOnlineFreeMusic(trimmed)
+                .onSuccess { results ->
+                    onlineSearch.value = false to results
+                    if (results.isEmpty()) showMessage("No free online tracks found for \"$trimmed\".")
+                }
+                .onFailure { err ->
+                    onlineSearch.value = false to emptyList()
+                    showMessage("Online search failed: ${err.message ?: "Check connection"}")
+                }
+        }
+    }
+
+    fun clearOnlineSearch() {
+        onlineSearch.value = false to emptyList()
+    }
+
     fun playTracks(tracks: List<Track>, startIndex: Int) {
+        val selected = tracks.getOrNull(startIndex)
+        if (selected != null) {
+            viewModelScope.launch {
+                container.repository.persistTrack(selected)
+            }
+        }
         container.playerController.playQueue(
             tracks = tracks,
             startIndex = startIndex,
@@ -297,7 +363,7 @@ class MainViewModel(
 
     fun addTrackToPlaylist(playlistId: String, track: Track, playlistName: String) {
         viewModelScope.launch {
-            container.repository.addTrackToPlaylist(playlistId, track.id)
+            container.repository.addTrackToPlaylist(playlistId, track)
                 .onSuccess { showMessage("Added \"${track.title}\" to $playlistName.") }
                 .onFailure { err -> showMessage("Failed to add track: ${err.message}") }
         }
@@ -514,7 +580,9 @@ class MainViewModel(
         val upload: UploadUiState,
         val isImporting: Boolean,
         val importError: String?,
-        val prefill: UploadPrefill?
+        val prefill: UploadPrefill?,
+        val isSearchingOnline: Boolean,
+        val onlineResults: List<Track>
     )
 
     class Factory(

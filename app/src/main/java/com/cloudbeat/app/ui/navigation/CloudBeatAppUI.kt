@@ -105,17 +105,10 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    palette.bgChrome.copy(alpha = 0.94f),
-                                    palette.bgChrome
-                                )
-                            )
-                        )
+                        .background(palette.bgChrome)
                         .navigationBarsPadding()
                 ) {
+                    androidx.compose.material3.HorizontalDivider(color = palette.divider)
                     val activeTrack = uiState.currentTrack
                     if (activeTrack != null) {
                         MiniPlayer(
@@ -130,7 +123,7 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         )
                     }
 
-                    NavigationBar(containerColor = Color.Transparent) {
+                    NavigationBar(containerColor = palette.bgChrome) {
                         TopTabs.forEach { tab ->
                             val selected = currentDest?.hierarchy?.any { it.route == tab.route } == true
                             NavigationBarItem(
@@ -156,7 +149,7 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                 startDestination = "home",
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding())
+                    .padding(innerPadding)
             ) {
                 composable("home") {
                     HomeScreen(
@@ -169,7 +162,11 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         onOpenPlaylist = { id -> navController.navigate("playlist/$id") },
                         onOpenSettings = { navController.navigate("settings") },
                         onOpenUpload = { navigateTab("upload") },
-                        onSync = { viewModel.syncLibrary(silent = false) }
+                        onSync = { viewModel.syncLibrary(silent = false) },
+                        onDisableOfflineMode = {
+                            viewModel.setOfflineOnly(false)
+                            viewModel.refreshFreeCatalog(silent = false)
+                        }
                     )
                 }
 
@@ -179,7 +176,9 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         onPlayTracks = viewModel::playTracks,
                         onToggleLike = viewModel::toggleLike,
                         onToggleDownload = viewModel::toggleDownload,
-                        onAddToPlaylist = { pl, tr -> viewModel.addTrackToPlaylist(pl.id, tr, pl.name) }
+                        onAddToPlaylist = { pl, tr -> viewModel.addTrackToPlaylist(pl.id, tr, pl.name) },
+                        onSearchOnline = viewModel::searchOnline,
+                        onClearOnlineSearch = viewModel::clearOnlineSearch
                     )
                 }
 

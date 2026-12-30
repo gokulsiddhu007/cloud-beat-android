@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import com.cloudbeat.app.data.model.Playlist
 import com.cloudbeat.app.data.model.Track
 import com.cloudbeat.app.ui.components.TrackRow
@@ -53,6 +57,8 @@ fun SearchScreen(
     onToggleLike: (Track) -> Unit,
     onToggleDownload: (Track) -> Unit,
     onAddToPlaylist: (Playlist, Track) -> Unit,
+    onSearchOnline: (String) -> Unit,
+    onClearOnlineSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -108,6 +114,7 @@ fun SearchScreen(
                             IconButton(onClick = {
                                 query = ""
                                 selectedGenre = null
+                                onClearOnlineSearch()
                             }) {
                                 Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = Color(0xFF121212))
                             }
@@ -217,10 +224,10 @@ fun SearchScreen(
             if (filteredTracks.isEmpty()) {
                 item {
                     Text(
-                        text = "No matching tracks found.",
+                        text = "No matching tracks in your library.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                     )
                 }
             } else {
@@ -235,6 +242,58 @@ fun SearchScreen(
                         onToggleDownload = { onToggleDownload(track) },
                         onAddToPlaylist = { playlist -> onAddToPlaylist(playlist, track) }
                     )
+                }
+            }
+
+            if (query.isNotBlank() && !uiState.settings.offlineOnly) {
+                item {
+                    Button(
+                        onClick = { onSearchOnline(query) },
+                        enabled = !uiState.isSearchingOnline,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.Black
+                        ),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        if (uiState.isSearchingOnline) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.Black
+                            )
+                        } else {
+                            Text("Search Free Music Online (Audius)", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                if (uiState.onlineSearchResults.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "Free Online Results (${uiState.onlineSearchResults.size})",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                    itemsIndexed(
+                        uiState.onlineSearchResults,
+                        key = { _, t -> "online_${t.id}" }
+                    ) { index, track ->
+                        TrackRow(
+                            track = track,
+                            isCurrentTrack = uiState.currentTrack?.id == track.id,
+                            downloadProgress = uiState.downloadProgress[track.id],
+                            playlists = uiState.playlists,
+                            onClick = { onPlayTracks(uiState.onlineSearchResults, index) },
+                            onToggleLike = { onToggleLike(track) },
+                            onToggleDownload = { onToggleDownload(track) },
+                            onAddToPlaylist = { playlist -> onAddToPlaylist(playlist, track) }
+                        )
+                    }
                 }
             }
         }

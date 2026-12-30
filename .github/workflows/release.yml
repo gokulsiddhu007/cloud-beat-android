@@ -46,7 +46,9 @@ jobs:
           Spotify-style Android music streaming app (Kotlin, Jetpack Compose, Media3/ExoPlayer) backed by your own **Cloudflare Worker + R2 + D1** storage server.
 
           ### Included Features
-          - Spotify-style dark UI (Home, Search, Library, floating Mini Player, full-screen Now Playing)
+          - **Preloaded songs out of the box** — 6 royalty-free SoundHelix starter tracks + 2 starter playlists, live **Audius** trending free music (with artwork, non-gated full-length tracks), and **Search Free Music Online** with zero server setup needed
+          - Solid themed bottom navigation bar (fixes scroll overlap on Settings & lists) + one-tap banner when Offline-only mode is active
+          - Spotify-style UI (Home, Search, Library, floating Mini Player, full-screen Now Playing)
           - Background playback via Media3 \`MediaSessionService\` with lock-screen & Bluetooth controls, seek bar, shuffle, repeat, and queue sheet
           - Playlists, Liked Songs, and Recently Played history synced with Cloudflare D1
           - Offline downloads (audio & covers) + 500 MB LRU auto-caching + Offline-Only mode

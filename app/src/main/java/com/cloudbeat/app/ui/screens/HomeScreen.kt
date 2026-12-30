@@ -62,6 +62,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenUpload: () -> Unit,
     onSync: () -> Unit,
+    onDisableOfflineMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val greeting = remember {
@@ -129,7 +130,7 @@ fun HomeScreen(
                             text = when {
                                 uiState.settings.offlineOnly -> "Offline mode"
                                 uiState.settings.isConfigured -> "Cloudflare storage connected"
-                                else -> "Not connected to Cloudflare yet"
+                                else -> "Free preloaded catalog active"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -148,7 +149,7 @@ fun HomeScreen(
                     IconButton(onClick = onSync) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Sync Cloudflare library",
+                            contentDescription = "Refresh music library",
                             tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
@@ -163,7 +164,46 @@ fun HomeScreen(
             }
         }
 
-        if (!uiState.settings.isConfigured) {
+        if (uiState.settings.offlineOnly && uiState.downloadedTracks.isEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "Offline-only mode is ON",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Turn it off to stream preloaded & trending songs.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Button(
+                        onClick = onDisableOfflineMode,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.Black
+                        ),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text("Turn Off", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        if (!uiState.settings.isConfigured && uiState.tracks.isEmpty()) {
             item {
                 ServerSetupCard(
                     onOpenSettings = onOpenSettings,
@@ -270,7 +310,9 @@ fun HomeScreen(
 
         if (uiState.tracks.isNotEmpty()) {
             item {
-                SectionHeader("All tracks on Cloudflare")
+                SectionHeader(
+                    if (uiState.settings.isConfigured) "All tracks" else "Preloaded & trending"
+                )
             }
             itemsIndexed(uiState.tracks, key = { _, t -> t.id }) { index, track ->
                 TrackRow(

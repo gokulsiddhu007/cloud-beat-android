@@ -2,6 +2,7 @@ package com.cloudbeat.app.data.repository
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.cloudbeat.app.data.catalog.PreloadedCatalog
 import com.cloudbeat.app.data.importing.ImportedTrackItem
 import com.cloudbeat.app.data.importing.PlaylistImporter
 import com.cloudbeat.app.data.local.DownloadDao
@@ -25,6 +26,7 @@ import com.cloudbeat.app.data.model.Track
 import com.cloudbeat.app.data.model.TrackDto
 import com.cloudbeat.app.data.model.UpdateTrackPayload
 import com.cloudbeat.app.data.preferences.SettingsStore
+import com.cloudbeat.app.data.remote.AudiusApi
 import com.cloudbeat.app.data.remote.CloudBeatApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -35,6 +37,7 @@ import java.util.UUID
 
 class MusicRepository(
     private val api: CloudBeatApi,
+    private val audiusApi: AudiusApi,
     private val trackDao: TrackDao,
     private val playlistDao: PlaylistDao,
     private val downloadDao: DownloadDao,
@@ -92,6 +95,52 @@ class MusicRepository(
 
     val downloads: Flow<List<DownloadEntity>> = downloadDao.observeAll()
 
+    suspend fun seedPreloadedIfEmpty() {
+        if (trackDao.count() == 0) {
+            trackDao.insertIgnoreAll(PreloadedCatalog.starterTracks)
+        }
+        if (playlistDao.count() == 0) {
+            playlistDao.insertIgnorePlaylists(PreloadedCatalog.starterPlaylists)
+            playlistDao.upsertPlaylistTracks(PreloadedCatalog.starterPlaylistLinks)
+        }
+    }
+
+    suspend fun refreshFreeCatalog(): Result<Int> = runCatching {
+        val trending = audiusApi.fetchTrending(limit = 30)
+        if (trending.isNotEmpty()) {
+            // IGNORE conflict preserves any local liked status/lyrics on already-seeded tracks
+            trackDao.insertIgnoreAll(trending)
+        }
+        trending.size
+    }
+
+    suspend fun searchOnlineFreeMusic(query: String): Result<List<Track>> =
+        runCatching { audiusApi.searchTracks(query, limit = 25) }
+
+    suspend fun persistTrack(track: Track) {
+        trackDao.insertIgnoreAll(
+            listOf(
+                TrackEntity(
+                    id = track.id,
+                    title = track.title,
+                    artist = track.artist,
+                    album = track.album,
+                    genre = track.genre,
+                    durationMs = track.durationMs,
+                    mimeType = track.mimeType,
+                    fileSizeBytes = track.fileSizeBytes,
+                    streamUrl = track.streamUrl,
+                    coverUrl = track.coverUrl,
+                    lyrics = track.lyrics,
+                    isLiked = track.isLiked,
+                    playCount = track.playCount,
+                    lastPlayedAt = track.lastPlayedAt,
+                    createdAt = track.createdAt
+                )
+            )
+        )
+    }
+
     suspend fun testConnection(settings: AppSettings): Result<HealthResponse> =
         runCatching { api.testConnection(settings) }
 
@@ -103,32 +152,42 @@ class MusicRepository(
         val remoteTracks = api.listTracks(settings)
         val remotePlaylists = api.listPlaylists(settings)
 
-        trackDao.replaceAll(remoteTracks.map { it.toEntity() })
-        val playlistEntities = remotePlaylists.map { it.toEntity() }
-        val linkEntities = remotePlaylists.flatMap { playlist ->
-            playlist.trackIds.mapIndexed { index, trackId ->
-                PlaylistTrackEntity(
-                    playlistId = playlist.id,
-                    trackId = trackId,
-                    position = index
-                )
+        // Upsert remote Cloudflare tracks without wiping the user's preloaded catalog
+        if (remoteTracks.isNotEmpty()) {
+            trackDao.upsertAll(remoteTracks.map { it.toEntity() })
+        }
+        if (remotePlaylists.isNotEmpty()) {
+            val playlistEntities = remotePlaylists.map { it.toEntity() }
+            val linkEntities = remotePlaylists.flatMap { playlist ->
+                playlist.trackIds.mapIndexed { index, trackId ->
+                    PlaylistTrackEntity(
+                        playlistId = playlist.id,
+                        trackId = trackId,
+                        position = index
+                    )
+                }
             }
+            val missingEntities = remotePlaylists.flatMap { playlist ->
+                playlist.missingTracks.map { it.toEntity() }
+            }
+            playlistDao.upsertPlaylists(playlistEntities)
+            if (linkEntities.isNotEmpty()) playlistDao.upsertPlaylistTracks(linkEntities)
+            if (missingEntities.isNotEmpty()) playlistDao.upsertMissingTracks(missingEntities)
         }
-        val missingEntities = remotePlaylists.flatMap { playlist ->
-            playlist.missingTracks.map { it.toEntity() }
-        }
-        playlistDao.replaceAll(playlistEntities, linkEntities, missingEntities)
     }
 
     suspend fun toggleLike(track: Track): Result<Unit> = runCatching {
+        persistTrack(track)
         val newLiked = !track.isLiked
         trackDao.setLiked(track.id, newLiked)
         val settings = settingsStore.current()
-        if (settings.isConfigured && !settings.offlineOnly) {
+        val shouldSyncRemote = settings.isConfigured &&
+            !settings.offlineOnly &&
+            !PreloadedCatalog.isPreloadedTrack(track.id)
+        if (shouldSyncRemote) {
             runCatching {
                 api.updateTrack(settings, track.id, UpdateTrackPayload(isLiked = newLiked))
             }.onFailure {
-                // Revert optimistic toggle if server rejected it
                 trackDao.setLiked(track.id, track.isLiked)
                 throw it
             }
@@ -138,14 +197,14 @@ class MusicRepository(
     suspend fun updateLyrics(trackId: String, lyrics: String): Result<Unit> = runCatching {
         trackDao.setLyrics(trackId, lyrics)
         val settings = settingsStore.current()
-        if (settings.isConfigured && !settings.offlineOnly) {
+        if (settings.isConfigured && !settings.offlineOnly && !PreloadedCatalog.isPreloadedTrack(trackId)) {
             api.updateTrack(settings, trackId, UpdateTrackPayload(lyrics = lyrics))
         }
     }
 
     suspend fun deleteTrack(trackId: String): Result<Unit> = runCatching {
         val settings = settingsStore.current()
-        if (settings.isConfigured && !settings.offlineOnly) {
+        if (settings.isConfigured && !settings.offlineOnly && !PreloadedCatalog.isPreloadedTrack(trackId)) {
             api.deleteTrack(settings, trackId)
         }
         trackDao.deleteById(trackId)
@@ -180,32 +239,9 @@ class MusicRepository(
         )
     }
 
-    suspend fun renamePlaylist(playlistId: String, name: String, description: String): Result<Unit> =
-        runCatching {
-            val trimmed = name.trim()
-            require(trimmed.isNotEmpty()) { "Playlist name cannot be empty." }
-            val settings = settingsStore.current()
-            if (settings.isConfigured && !settings.offlineOnly) {
-                api.renamePlaylist(settings, playlistId, trimmed, description.trim())
-            }
-            val current = playlists.first().firstOrNull { it.id == playlistId }
-            if (current != null) {
-                playlistDao.upsertPlaylist(
-                    PlaylistEntity(
-                        id = current.id,
-                        name = trimmed,
-                        description = description.trim(),
-                        coverUrl = current.coverUrl,
-                        createdAt = current.createdAt,
-                        updatedAt = Instant.now().toString()
-                    )
-                )
-            }
-        }
-
     suspend fun deletePlaylist(playlistId: String): Result<Unit> = runCatching {
         val settings = settingsStore.current()
-        if (settings.isConfigured && !settings.offlineOnly) {
+        if (settings.isConfigured && !settings.offlineOnly && !playlistId.startsWith("starter_")) {
             api.deletePlaylist(settings, playlistId)
         }
         playlistDao.clearMissingForPlaylist(playlistId)
@@ -258,7 +294,6 @@ class MusicRepository(
             )
             Triple(domain, response.matchedCount, response.missingCount)
         } else {
-            // Local offline fallback: match against Room cache and save playlist + missing list locally
             val localTracks = tracks.first()
             val preview = PlaylistImporter.matchItemsLocally(items, localTracks)
             val id = UUID.randomUUID().toString()
@@ -308,28 +343,37 @@ class MusicRepository(
     suspend fun removeMissingTrack(playlistId: String, missingId: String): Result<Unit> =
         runCatching {
             val settings = settingsStore.current()
-            if (settings.isConfigured && !settings.offlineOnly) {
+            if (settings.isConfigured && !settings.offlineOnly && !playlistId.startsWith("starter_")) {
                 api.removeMissingTrack(settings, playlistId, missingId)
             }
             playlistDao.deleteMissingTrack(playlistId, missingId)
         }
 
-    suspend fun addTrackToPlaylist(playlistId: String, trackId: String): Result<Unit> =
+    suspend fun addTrackToPlaylist(playlistId: String, track: Track): Result<Unit> =
         runCatching {
+            persistTrack(track)
             val settings = settingsStore.current()
-            if (settings.isConfigured && !settings.offlineOnly) {
-                api.addTrackToPlaylist(settings, playlistId, trackId)
+            val canSyncRemote = settings.isConfigured &&
+                !settings.offlineOnly &&
+                !playlistId.startsWith("starter_") &&
+                !PreloadedCatalog.isPreloadedTrack(track.id)
+            if (canSyncRemote) {
+                api.addTrackToPlaylist(settings, playlistId, track.id)
             }
             val nextPos = playlistDao.maxPosition(playlistId) + 1
             playlistDao.upsertPlaylistTracks(
-                listOf(PlaylistTrackEntity(playlistId, trackId, nextPos))
+                listOf(PlaylistTrackEntity(playlistId, track.id, nextPos))
             )
         }
 
     suspend fun removeTrackFromPlaylist(playlistId: String, trackId: String): Result<Unit> =
         runCatching {
             val settings = settingsStore.current()
-            if (settings.isConfigured && !settings.offlineOnly) {
+            val canSyncRemote = settings.isConfigured &&
+                !settings.offlineOnly &&
+                !playlistId.startsWith("starter_") &&
+                !PreloadedCatalog.isPreloadedTrack(trackId)
+            if (canSyncRemote) {
                 api.removeTrackFromPlaylist(settings, playlistId, trackId)
             }
             playlistDao.removeTrack(playlistId, trackId)
@@ -338,7 +382,7 @@ class MusicRepository(
     suspend fun markPlayed(trackId: String) {
         recentPlayDao.upsert(RecentPlayEntity(trackId, System.currentTimeMillis()))
         val settings = settingsStore.current()
-        if (settings.isConfigured && !settings.offlineOnly) {
+        if (settings.isConfigured && !settings.offlineOnly && !PreloadedCatalog.isPreloadedTrack(trackId)) {
             runCatching { api.recordPlay(settings, trackId) }
         }
     }
@@ -384,7 +428,6 @@ class MusicRepository(
         )
         val entity = dto.toEntity()
         trackDao.upsert(entity)
-        // Best-effort refresh so any auto-matched imported playlist updates immediately
         runCatching { syncLibrary() }
         entity.toDomain(null, null)
     }

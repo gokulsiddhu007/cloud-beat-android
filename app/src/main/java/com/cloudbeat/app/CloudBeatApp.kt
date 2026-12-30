@@ -8,6 +8,7 @@ import coil.ImageLoaderFactory
 import com.cloudbeat.app.data.download.OfflineDownloadManager
 import com.cloudbeat.app.data.local.CloudBeatDatabase
 import com.cloudbeat.app.data.preferences.SettingsStore
+import com.cloudbeat.app.data.remote.AudiusApi
 import com.cloudbeat.app.data.remote.CloudBeatApi
 import com.cloudbeat.app.data.repository.MusicRepository
 import com.cloudbeat.app.player.PlayerController
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -24,6 +26,10 @@ class AppContainer(context: Context) {
 
     @Volatile
     var currentApiKey: String = ""
+        private set
+
+    @Volatile
+    var currentServerHost: String = ""
         private set
 
     @Volatile
@@ -37,19 +43,25 @@ class AppContainer(context: Context) {
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(180, TimeUnit.SECONDS)
         .addInterceptor { chain ->
+            val req = chain.request()
             val key = currentApiKey
-            val request = if (key.isNotBlank() && chain.request().header("Authorization") == null) {
-                chain.request().newBuilder()
+            val targetHost = currentServerHost
+            // Never leak the Cloudflare API key to third-party hosts (Audius, SoundHelix, CDNs)
+            val isCloudflareHost = targetHost.isNotBlank() &&
+                req.url.host.equals(targetHost, ignoreCase = true)
+            val finalRequest = if (isCloudflareHost && key.isNotBlank() && req.header("Authorization") == null) {
+                req.newBuilder()
                     .header("Authorization", "Bearer $key")
                     .build()
             } else {
-                chain.request()
+                req
             }
-            chain.proceed(request)
+            chain.proceed(finalRequest)
         }
         .build()
 
     val api = CloudBeatApi(mediaOkHttpClient)
+    val audiusApi = AudiusApi(mediaOkHttpClient)
 
     val database: CloudBeatDatabase = Room.databaseBuilder(
         appContext,
@@ -65,6 +77,7 @@ class AppContainer(context: Context) {
 
     val repository = MusicRepository(
         api = api,
+        audiusApi = audiusApi,
         trackDao = database.trackDao(),
         playlistDao = database.playlistDao(),
         downloadDao = database.downloadDao(),
@@ -83,6 +96,7 @@ class AppContainer(context: Context) {
         scope.launch {
             settingsStore.settings.collect { settings ->
                 currentApiKey = settings.apiKey.trim()
+                currentServerHost = settings.serverUrl.toHttpUrlOrNull()?.host.orEmpty()
                 autoCacheEnabled = settings.autoCache
             }
         }
