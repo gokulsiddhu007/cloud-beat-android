@@ -6,7 +6,7 @@ An original, Spotify-style **Android music streaming app** built with **Kotlin, 
 
 ## Features
 
-- **Preloaded Songs Out of the Box (No Setup Required)** — Ships with 6 verified royalty-free **SoundHelix** starter tracks + 2 starter playlists on first launch, automatically loads free trending music from **Audius** (full-length non-gated tracks with artwork), and adds live **Search Free Music Online** — play, like, download, or add tracks to playlists immediately before setting up Cloudflare.
+- **Tamil Songs & Preloaded Catalog (No Setup Required)** — Automatically loads free streamable **Tamil songs** (lo-fi, indie, rap, melody) from **Audius** into a featured **Tamil Songs** card & playlist with quick Tamil search chips, plus 6 verified royalty-free **SoundHelix** starter tracks and 2 starter playlists on first launch. Play, like, download offline, or add tracks to playlists immediately before setting up Cloudflare.
 - **Spotify-style Dark UI** — Home (greeting, quick 2-column grid, recently played & playlist carousels), Search (live title/artist/album/genre/lyrics search + genre browse tiles), Library (filter chips, Liked Songs, Offline Downloads, playlists), floating tinted Mini Player, and full-screen Now Playing view.
 - **Background Playback & Controls** — Media3 `MediaSessionService` + `ExoPlayer` with lock-screen and Bluetooth controls, audio focus, pause-on-unplug, seek bar, shuffle, repeat (`Off` / `All` / `One`), and Up Next queue sheet.
 - **Playlists, Liked Songs & Recently Played** — Create/delete playlists, add/remove tracks, like/unlike songs, and automatic recently played history synced with Cloudflare D1.

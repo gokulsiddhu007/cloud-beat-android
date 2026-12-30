@@ -46,6 +46,7 @@ jobs:
           Spotify-style Android music streaming app (Kotlin, Jetpack Compose, Media3/ExoPlayer) backed by your own **Cloudflare Worker + R2 + D1** storage server.
 
           ### Included Features
+          - **Tamil Songs collection** — Auto-loads free streamable Tamil tracks (lo-fi, indie, rap, melody, devotional) from Audius into a featured **Tamil Songs** Home card & playlist, plus one-tap **Tamil**, **Tamil Lofi**, **Tamil Rap**, **Tamil Melody**, and **Kollywood** search chips
           - **Preloaded songs out of the box** — 6 royalty-free SoundHelix starter tracks + 2 starter playlists, live **Audius** trending free music (with artwork, non-gated full-length tracks), and **Search Free Music Online** with zero server setup needed
           - Solid themed bottom navigation bar (fixes scroll overlap on Settings & lists) + one-tap banner when Offline-only mode is active
           - Spotify-style UI (Home, Search, Library, floating Mini Player, full-screen Now Playing)

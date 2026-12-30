@@ -73,4 +73,58 @@ class AudiusApiTest {
         assertEquals(2, PreloadedCatalog.starterPlaylists.size)
         assertTrue(PreloadedCatalog.starterTracks.all { it.streamUrl.startsWith("https://") })
     }
+
+    @Test
+    fun filtersStrictlyToTamilTracks() {
+        val raw = """
+            {
+              "data": [
+                {
+                  "id": "tam1",
+                  "title": "Unakku Thaan - Tamil Lofi",
+                  "genre": "Lo-Fi",
+                  "duration": 253,
+                  "is_streamable": true,
+                  "is_stream_gated": false,
+                  "user": { "name": "Niyas Kandengil" }
+                },
+                {
+                  "id": "tam2",
+                  "title": "ஒரு சொட்டு",
+                  "description": "Independent தமிழ் song",
+                  "genre": "Indie",
+                  "duration": 88,
+                  "is_streamable": true,
+                  "is_stream_gated": false,
+                  "user": { "name": "EZZYLAND" }
+                },
+                {
+                  "id": "fp1",
+                  "title": "Tami Aulia - Denting",
+                  "genre": "Pop",
+                  "duration": 243,
+                  "is_streamable": true,
+                  "is_stream_gated": false,
+                  "user": { "name": "Indonesian Cover" }
+                },
+                {
+                  "id": "fp2",
+                  "title": "Fairy Tail Type Beat",
+                  "genre": "Trap",
+                  "duration": 222,
+                  "is_streamable": true,
+                  "is_stream_gated": false,
+                  "user": { "name": "Anime Beats" }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val api = AudiusApi(OkHttpClient())
+        val tracks = api.parseTamilJson(raw)
+        assertEquals(2, tracks.size)
+        assertTrue(tracks.all { it.genre == "Tamil" })
+        assertEquals("audius_tam1", tracks[0].id)
+        assertEquals("audius_tam2", tracks[1].id)
+    }
 }

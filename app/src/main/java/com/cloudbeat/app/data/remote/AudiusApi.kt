@@ -21,6 +21,8 @@ data class AudiusTracksResponse(
 data class AudiusTrackItem(
     val id: String = "",
     val title: String = "",
+    val description: String? = null,
+    val tags: String? = null,
     val genre: String? = null,
     val mood: String? = null,
     val duration: Long = 0L,
@@ -49,14 +51,43 @@ class AudiusApi(private val okHttpClient: OkHttpClient) {
     private val appName = "CloudBeat"
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun fetchTrending(limit: Int = 30): List<TrackEntity> = withContext(Dispatchers.IO) {
+    private val tamilQueries = listOf(
+        "tamil",
+        "tamil lofi",
+        "tamil song",
+        "tamil rap",
+        "tamil melody",
+        "kollywood"
+    )
+
+    suspend fun fetchTrending(limit: Int = 25): List<TrackEntity> = withContext(Dispatchers.IO) {
         val url = "$baseUrl/tracks/trending?app_name=$appName&limit=${limit.coerceIn(1, 50)}"
         val req = Request.Builder().url(url).get().build()
         okHttpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return@withContext emptyList()
-            val body = resp.body?.string().orEmpty()
-            parseTrendingJson(body)
+            parseTrendingJson(resp.body?.string().orEmpty())
         }
+    }
+
+    suspend fun fetchTamilTracks(maxTotal: Int = 35): List<TrackEntity> = withContext(Dispatchers.IO) {
+        val collected = LinkedHashMap<String, TrackEntity>()
+        for (query in tamilQueries) {
+            if (collected.size >= maxTotal) break
+            runCatching {
+                val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
+                val url = "$baseUrl/tracks/search?query=$encoded&app_name=$appName&limit=15"
+                val req = Request.Builder().url(url).get().build()
+                okHttpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use
+                    val parsed = parseTamilJson(resp.body?.string().orEmpty())
+                    for (track in parsed) {
+                        if (collected.size >= maxTotal) break
+                        collected.putIfAbsent(track.id, track)
+                    }
+                }
+            }
+        }
+        collected.values.toList()
     }
 
     suspend fun searchTracks(query: String, limit: Int = 25): List<Track> = withContext(Dispatchers.IO) {
@@ -67,8 +98,7 @@ class AudiusApi(private val okHttpClient: OkHttpClient) {
         val req = Request.Builder().url(url).get().build()
         okHttpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return@withContext emptyList()
-            val body = resp.body?.string().orEmpty()
-            parseTrendingJson(body).map { it.toDomain() }
+            parseTrendingJson(resp.body?.string().orEmpty()).map { it.toDomain() }
         }
     }
 
@@ -85,29 +115,68 @@ class AudiusApi(private val okHttpClient: OkHttpClient) {
                     !item.isStreamGated &&
                     item.duration in 30L..900L
             }
+            .map { item -> item.toTrackEntity(forceGenre = null, defaultAlbum = "Free Trending") }
+            .toList()
+    }
+
+    fun parseTamilJson(rawJson: String): List<TrackEntity> {
+        val parsed = runCatching { json.decodeFromString<AudiusTracksResponse>(rawJson) }
+            .getOrNull() ?: return emptyList()
+
+        return parsed.data
+            .asSequence()
+            .filter { item ->
+                item.id.isNotBlank() &&
+                    item.title.isNotBlank() &&
+                    item.isStreamable &&
+                    !item.isStreamGated &&
+                    item.duration in 40L..900L &&
+                    isTamilRelevant(item)
+            }
             .map { item ->
-                val artworkUrl = item.artwork?.medium
-                    ?: item.artwork?.small
-                    ?: item.artwork?.large
-                TrackEntity(
-                    id = "audius_${item.id}",
-                    title = item.title.trim(),
-                    artist = item.user?.name?.trim()?.takeIf { it.isNotEmpty() } ?: "Independent Artist",
-                    album = item.mood?.trim()?.takeIf { it.isNotEmpty() } ?: "Free Trending",
-                    genre = item.genre?.trim()?.takeIf { it.isNotEmpty() } ?: "Music",
-                    durationMs = item.duration * 1000L,
-                    mimeType = "audio/mpeg",
-                    fileSizeBytes = 0L,
-                    streamUrl = "$baseUrl/tracks/${item.id}/stream?app_name=$appName",
-                    coverUrl = artworkUrl,
-                    lyrics = "",
-                    isLiked = false,
-                    playCount = item.playCount,
-                    lastPlayedAt = null,
-                    createdAt = item.createdAt ?: "2026-01-01T00:00:00Z"
-                )
+                val subAlbum = item.genre?.trim()?.takeIf { it.isNotEmpty() } ?: "Tamil Collection"
+                item.toTrackEntity(forceGenre = "Tamil", defaultAlbum = subAlbum)
             }
             .toList()
+    }
+
+    private fun isTamilRelevant(item: AudiusTrackItem): Boolean {
+        val blob = listOfNotNull(
+            item.title,
+            item.description,
+            item.tags,
+            item.user?.name
+        ).joinToString(" ").lowercase()
+        return blob.contains("tamil") ||
+            blob.contains("kollywood") ||
+            blob.contains("தமிழ்")
+    }
+
+    private fun AudiusTrackItem.toTrackEntity(forceGenre: String?, defaultAlbum: String): TrackEntity {
+        val artworkUrl = artwork?.medium ?: artwork?.small ?: artwork?.large
+        val resolvedGenre = forceGenre ?: genre?.trim()?.takeIf { it.isNotEmpty() } ?: "Music"
+        val resolvedAlbum = if (forceGenre != null) {
+            defaultAlbum
+        } else {
+            mood?.trim()?.takeIf { it.isNotEmpty() } ?: defaultAlbum
+        }
+        return TrackEntity(
+            id = "audius_$id",
+            title = title.trim(),
+            artist = user?.name?.trim()?.takeIf { it.isNotEmpty() } ?: "Independent Artist",
+            album = resolvedAlbum,
+            genre = resolvedGenre,
+            durationMs = duration * 1000L,
+            mimeType = "audio/mpeg",
+            fileSizeBytes = 0L,
+            streamUrl = "$baseUrl/tracks/$id/stream?app_name=$appName",
+            coverUrl = artworkUrl,
+            lyrics = "",
+            isLiked = false,
+            playCount = playCount,
+            lastPlayedAt = null,
+            createdAt = createdAt ?: "2026-01-01T00:00:00Z"
+        )
     }
 
     private fun TrackEntity.toDomain() = Track(

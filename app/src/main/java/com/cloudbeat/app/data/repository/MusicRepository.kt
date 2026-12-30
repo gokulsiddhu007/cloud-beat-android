@@ -106,12 +106,38 @@ class MusicRepository(
     }
 
     suspend fun refreshFreeCatalog(): Result<Int> = runCatching {
-        val trending = audiusApi.fetchTrending(limit = 30)
+        val tamilCount = refreshTamilCatalog().getOrDefault(0)
+        val trending = audiusApi.fetchTrending(limit = 20)
         if (trending.isNotEmpty()) {
             // IGNORE conflict preserves any local liked status/lyrics on already-seeded tracks
             trackDao.insertIgnoreAll(trending)
         }
-        trending.size
+        tamilCount + trending.size
+    }
+
+    suspend fun refreshTamilCatalog(): Result<Int> = runCatching {
+        val tamilTracks = audiusApi.fetchTamilTracks(maxTotal = 35)
+        if (tamilTracks.isNotEmpty()) {
+            trackDao.insertIgnoreAll(tamilTracks)
+            val now = Instant.now().toString()
+            val playlistId = "starter_pl_tamil"
+            playlistDao.upsertPlaylist(
+                PlaylistEntity(
+                    id = playlistId,
+                    name = "Tamil Songs",
+                    description = "Free streamable Tamil songs, lo-fi, indie & rap from Audius",
+                    coverUrl = tamilTracks.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl,
+                    createdAt = "2026-01-01T00:00:00Z",
+                    updatedAt = now
+                )
+            )
+            playlistDao.upsertPlaylistTracks(
+                tamilTracks.mapIndexed { idx, track ->
+                    PlaylistTrackEntity(playlistId, track.id, idx)
+                }
+            )
+        }
+        tamilTracks.size
     }
 
     suspend fun searchOnlineFreeMusic(query: String): Result<List<Track>> =

@@ -46,8 +46,12 @@ import com.cloudbeat.app.ui.state.MainUiState
 import com.cloudbeat.app.ui.theme.GenreColors
 
 private val DefaultGenres = listOf(
-    "Pop", "Hip-Hop", "Rock", "Electronic",
+    "Tamil", "Pop", "Hip-Hop", "Electronic",
     "Chill", "Workout", "Focus", "Acoustic"
+)
+
+private val QuickTamilQueries = listOf(
+    "Tamil", "Tamil Lofi", "Tamil Rap", "Tamil Melody", "Kollywood"
 )
 
 @Composable
@@ -66,7 +70,7 @@ fun SearchScreen(
 
     val availableGenres = remember(uiState.tracks) {
         val dynamic = uiState.tracks.map { it.genre }.filter { it.isNotBlank() }.distinct()
-        (dynamic + DefaultGenres).distinct().take(10)
+        (listOf("Tamil") + dynamic + DefaultGenres).distinct().take(10)
     }
 
     val filteredTracks = remember(uiState.tracks, query, selectedGenre) {
@@ -104,7 +108,7 @@ fun SearchScreen(
                         if (it.isNotBlank()) selectedGenre = null
                     },
                     placeholder = {
-                        Text("Songs, artists, albums, or lyrics", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Songs, artists, Tamil, or lyrics", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                     leadingIcon = {
                         Icon(Icons.Rounded.Search, contentDescription = null, tint = Color(0xFF121212))
@@ -133,6 +137,33 @@ fun SearchScreen(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                androidx.compose.foundation.lazy.LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(QuickTamilQueries.size) { i ->
+                        val chip = QuickTamilQueries[i]
+                        androidx.compose.material3.FilterChip(
+                            selected = query.equals(chip, ignoreCase = true),
+                            onClick = {
+                                selectedGenre = null
+                                query = chip
+                                if (!uiState.settings.offlineOnly) {
+                                    onSearchOnline(chip)
+                                }
+                            },
+                            label = { Text(chip) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                labelColor = MaterialTheme.colorScheme.onBackground,
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = Color.Black
+                            ),
+                            border = null,
+                            shape = RoundedCornerShape(50)
+                        )
+                    }
+                }
             }
         }
 

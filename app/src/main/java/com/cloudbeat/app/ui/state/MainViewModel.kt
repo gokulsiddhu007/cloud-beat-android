@@ -180,7 +180,7 @@ class MainViewModel(
         viewModelScope.launch {
             val settings = container.settingsStore.current()
             if (settings.offlineOnly) {
-                if (!silent) showMessage("Turn off Offline-only mode to load trending songs.")
+                if (!silent) showMessage("Turn off Offline-only mode to load Tamil & trending songs.")
                 return@launch
             }
             isSyncing.value = true
@@ -188,13 +188,37 @@ class MainViewModel(
                 .onSuccess { count ->
                     if (!silent) {
                         showMessage(
-                            if (count > 0) "Loaded $count trending free songs."
+                            if (count > 0) "Loaded $count free songs (including Tamil Songs)."
                             else "Preloaded starter songs are ready."
                         )
                     }
                 }
                 .onFailure {
                     if (!silent) showMessage("Could not reach free catalog. Starter tracks are ready.")
+                }
+            isSyncing.value = false
+        }
+    }
+
+    fun refreshTamilCatalog(silent: Boolean = false) {
+        viewModelScope.launch {
+            val settings = container.settingsStore.current()
+            if (settings.offlineOnly) {
+                if (!silent) showMessage("Turn off Offline-only mode to load Tamil songs.")
+                return@launch
+            }
+            isSyncing.value = true
+            container.repository.refreshTamilCatalog()
+                .onSuccess { count ->
+                    if (!silent) {
+                        showMessage(
+                            if (count > 0) "Loaded $count Tamil songs."
+                            else "No additional Tamil songs found right now."
+                        )
+                    }
+                }
+                .onFailure {
+                    if (!silent) showMessage("Could not load Tamil songs. Check your connection.")
                 }
             isSyncing.value = false
         }

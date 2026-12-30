@@ -166,6 +166,9 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         onDisableOfflineMode = {
                             viewModel.setOfflineOnly(false)
                             viewModel.refreshFreeCatalog(silent = false)
+                        },
+                        onLoadTamil = {
+                            viewModel.refreshTamilCatalog(silent = false)
                         }
                     )
                 }

@@ -63,6 +63,7 @@ fun HomeScreen(
     onOpenUpload: () -> Unit,
     onSync: () -> Unit,
     onDisableOfflineMode: () -> Unit,
+    onLoadTamil: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val greeting = remember {
@@ -73,8 +74,12 @@ fun HomeScreen(
         }
     }
 
-    val quickTracks = remember(uiState.recentTracks, uiState.tracks) {
-        (uiState.recentTracks + uiState.tracks)
+    val tamilTracks = remember(uiState.tracks) {
+        uiState.tracks.filter { it.genre.equals("Tamil", ignoreCase = true) }
+    }
+
+    val quickTracks = remember(uiState.recentTracks, tamilTracks, uiState.tracks) {
+        (uiState.recentTracks + tamilTracks + uiState.tracks)
             .distinctBy { it.id }
             .take(6)
     }
@@ -217,6 +222,67 @@ fun HomeScreen(
                     onSync = onSync,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color(0xFF7B1F3A), Color(0xFF28132B))
+                        )
+                    )
+                    .clickable {
+                        if (tamilTracks.isNotEmpty()) {
+                            onOpenPlaylist("starter_pl_tamil")
+                        } else {
+                            onLoadTamil()
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Tamil Songs",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White
+                    )
+                    Text(
+                        text = if (tamilTracks.isNotEmpty()) {
+                            "${tamilTracks.size} free tracks • Lo-Fi, Indie & Rap"
+                        } else {
+                            "Tap to load free Tamil tracks from Audius"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+                Button(
+                    onClick = {
+                        if (tamilTracks.isNotEmpty()) {
+                            onPlayTracks(tamilTracks, 0)
+                        } else {
+                            onLoadTamil()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.Black
+                    ),
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (tamilTracks.isNotEmpty()) "Play" else "Load",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
 
