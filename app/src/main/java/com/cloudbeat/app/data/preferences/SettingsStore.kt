@@ -33,7 +33,7 @@ class SettingsStore(private val context: Context) {
             ?: AppThemeMode.DARK
         val accent = prefs[Keys.ACCENT_PRESET]
             ?.let { raw -> AccentPreset.entries.firstOrNull { it.name == raw } }
-            ?: AccentPreset.EMERALD
+            ?: AccentPreset.CRIMSON
         AppSettings(
             serverUrl = prefs[Keys.SERVER_URL].orEmpty(),
             apiKey = prefs[Keys.API_KEY].orEmpty(),

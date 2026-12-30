@@ -4,25 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Crisp white Apple Music–inspired double eighth note glyph on Crimson background -->
     <path
-        android:fillColor="#1DB954"
-        android:pathData="M54,22 A32,32 0 1,0 54,86 A32,32 0 1,0 54,22 Z" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M37,43 C47,39 61,39 71,44"
-        android:strokeWidth="5"
-        android:strokeColor="#121212"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M40,54 C48,51 60,51 68,55"
-        android:strokeWidth="4.4"
-        android:strokeColor="#121212"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M43,64 C49,62 58,62 65,65"
-        android:strokeWidth="3.8"
-        android:strokeColor="#121212"
-        android:strokeLineCap="round" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M43,35 L73,29 C74.7,28.7 76,30 76,31.7 L76,65.5 C76,70.7 71.5,75 66,75 C60.5,75 56,71.2 56,66.5 C56,61.8 60.5,58 66,58 C67.7,58 69.3,58.4 70.6,59 L70.6,41.2 L48.4,45.6 L48.4,71.5 C48.4,76.7 43.9,81 38.4,81 C32.9,81 28.4,77.2 28.4,72.5 C28.4,67.8 32.9,64 38.4,64 C40.1,64 41.7,64.4 43,65 L43,35 Z" />
 </vector>

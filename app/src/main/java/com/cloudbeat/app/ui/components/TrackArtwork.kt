@@ -22,14 +22,14 @@ import coil.compose.SubcomposeAsyncImage
 import kotlin.math.abs
 
 private val ArtworkPalettes = listOf(
-    Pair(Color(0xFF1DB954), Color(0xFF0A3D21)),
-    Pair(Color(0xFF7B2CBF), Color(0xFF240046)),
-    Pair(Color(0xFFFF4D6D), Color(0xFF590D22)),
-    Pair(Color(0xFF00B4D8), Color(0xFF023E8A)),
-    Pair(Color(0xFFFF9F1C), Color(0xFF5C2C06)),
-    Pair(Color(0xFF2EC4B6), Color(0xFF0B3C49)),
-    Pair(Color(0xFFE07A5F), Color(0xFF3D405B)),
-    Pair(Color(0xFF4CC9F0), Color(0xFF3A0CA3))
+    Pair(Color(0xFFFA2D48), Color(0xFF8C1427)),
+    Pair(Color(0xFF5E5CE6), Color(0xFF2B2870)),
+    Pair(Color(0xFFFF375F), Color(0xFF7D1935)),
+    Pair(Color(0xFF0A84FF), Color(0xFF003B73)),
+    Pair(Color(0xFFFF9F0A), Color(0xFF7C3E00)),
+    Pair(Color(0xFFBF5AF2), Color(0xFF4B1D6E)),
+    Pair(Color(0xFF30D158), Color(0xFF0B5D27)),
+    Pair(Color(0xFF64D2FF), Color(0xFF0C4A6E))
 )
 
 fun artworkAccentColor(seed: String): Color {
@@ -49,7 +49,7 @@ fun TrackArtwork(
     seed: String,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 8.dp,
+    cornerRadius: Dp = 10.dp,
     iconSize: Dp = 24.dp
 ) {
     val gradient = remember(seed) { artworkGradient(seed) }
@@ -89,7 +89,7 @@ private fun FallbackArtworkIcon(iconSize: Dp) {
         Icon(
             imageVector = Icons.Rounded.MusicNote,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.85f),
+            tint = Color.White.copy(alpha = 0.88f),
             modifier = Modifier.size(iconSize)
         )
     }

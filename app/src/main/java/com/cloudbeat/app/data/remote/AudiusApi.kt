@@ -3,6 +3,9 @@ package com.cloudbeat.app.data.remote
 import com.cloudbeat.app.data.local.TrackEntity
 import com.cloudbeat.app.data.model.Track
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -57,7 +60,30 @@ class AudiusApi(private val okHttpClient: OkHttpClient) {
         "tamil song",
         "tamil rap",
         "tamil melody",
-        "kollywood"
+        "tamil love",
+        "tamil remix",
+        "tamil indie",
+        "tamil cover",
+        "tamil beat",
+        "tamil chill",
+        "tamil acoustic",
+        "tamil bgm",
+        "tamil hits",
+        "kollywood",
+        "ar rahman",
+        "anirudh",
+        "yuvan",
+        "ilayaraja",
+        "harris jayaraj",
+        "gv prakash",
+        "santhosh narayanan"
+    )
+
+    private val tamilKeywords = listOf(
+        "tamil", "kollywood", "தமிழ்", "tamizh", "chennai", "madras", "kuthu",
+        "rahman", "anirudh", "yuvan", "ilayaraja", "ilaiyaraaja",
+        "harris jayaraj", "gv prakash", "santhosh narayanan", "imman", "vidyasagar",
+        "unakk", "kaath", "mazha", "nenj", "kadhal", "enakk", "vaasal"
     )
 
     suspend fun fetchTrending(limit: Int = 25): List<TrackEntity> = withContext(Dispatchers.IO) {
@@ -69,28 +95,37 @@ class AudiusApi(private val okHttpClient: OkHttpClient) {
         }
     }
 
-    suspend fun fetchTamilTracks(maxTotal: Int = 35): List<TrackEntity> = withContext(Dispatchers.IO) {
+    suspend fun fetchTamilTracks(maxTotal: Int = 120): List<TrackEntity> = withContext(Dispatchers.IO) {
         val collected = LinkedHashMap<String, TrackEntity>()
-        for (query in tamilQueries) {
+        // Query in small parallel batches so 22 queries finish quickly without hammering Audius
+        for (batch in tamilQueries.chunked(5)) {
             if (collected.size >= maxTotal) break
-            runCatching {
-                val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
-                val url = "$baseUrl/tracks/search?query=$encoded&app_name=$appName&limit=15"
-                val req = Request.Builder().url(url).get().build()
-                okHttpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use
-                    val parsed = parseTamilJson(resp.body?.string().orEmpty())
-                    for (track in parsed) {
-                        if (collected.size >= maxTotal) break
-                        collected.putIfAbsent(track.id, track)
+            val batchResults = coroutineScope {
+                batch.map { query ->
+                    async {
+                        runCatching {
+                            val encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
+                            val url = "$baseUrl/tracks/search?query=$encoded&app_name=$appName&limit=25"
+                            val req = Request.Builder().url(url).get().build()
+                            okHttpClient.newCall(req).execute().use { resp ->
+                                if (!resp.isSuccessful) emptyList()
+                                else parseTamilJson(resp.body?.string().orEmpty())
+                            }
+                        }.getOrDefault(emptyList())
                     }
+                }.awaitAll()
+            }
+            for (list in batchResults) {
+                for (track in list) {
+                    if (collected.size >= maxTotal) break
+                    collected.putIfAbsent(track.id, track)
                 }
             }
         }
         collected.values.toList()
     }
 
-    suspend fun searchTracks(query: String, limit: Int = 25): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun searchTracks(query: String, limit: Int = 30): List<Track> = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return@withContext emptyList()
         val encoded = URLEncoder.encode(trimmed, StandardCharsets.UTF_8.toString())
@@ -115,7 +150,7 @@ class AudiusApi(private val okHttpClient: OkHttpClient) {
                     !item.isStreamGated &&
                     item.duration in 30L..900L
             }
-            .map { item -> item.toTrackEntity(forceGenre = null, defaultAlbum = "Free Trending") }
+            .map { item -> item.toTrackEntity(forceGenre = null, defaultAlbum = "Listen Now") }
             .toList()
     }
 
@@ -147,13 +182,11 @@ class AudiusApi(private val okHttpClient: OkHttpClient) {
             item.tags,
             item.user?.name
         ).joinToString(" ").lowercase()
-        return blob.contains("tamil") ||
-            blob.contains("kollywood") ||
-            blob.contains("தமிழ்")
+        return tamilKeywords.any { blob.contains(it) }
     }
 
     private fun AudiusTrackItem.toTrackEntity(forceGenre: String?, defaultAlbum: String): TrackEntity {
-        val artworkUrl = artwork?.medium ?: artwork?.small ?: artwork?.large
+        val artworkUrl = artwork?.large ?: artwork?.medium ?: artwork?.small
         val resolvedGenre = forceGenre ?: genre?.trim()?.takeIf { it.isNotEmpty() } ?: "Music"
         val resolvedAlbum = if (forceGenre != null) {
             defaultAlbum

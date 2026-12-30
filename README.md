@@ -1,13 +1,13 @@
 # CloudBeat
 
-An original, Spotify-style **Android music streaming app** built with **Kotlin, Jetpack Compose, and Media3 (ExoPlayer)**, paired with a self-hosted **Cloudflare Worker + R2 + D1** backend for your own audio library.
+An original, **Apple Music–style Android music streaming app** built with **Kotlin, Jetpack Compose, and Media3 (ExoPlayer)**, paired with a self-hosted **Cloudflare Worker + R2 + D1** backend for your own audio library.
 
-> **Note:** CloudBeat streams audio files stored in your own Cloudflare R2 bucket. It is not affiliated with Spotify and does not access Spotify's catalog.
+> **Note:** CloudBeat streams free, non-gated tracks from Audius's official public API, royalty-free SoundHelix starter tracks, and audio files stored in your own Cloudflare R2 bucket. It is not affiliated with Apple Music or Spotify and does not source copyrighted tracks from piracy sites.
 
 ## Features
 
-- **Tamil Songs & Preloaded Catalog (No Setup Required)** — Automatically loads free streamable **Tamil songs** (lo-fi, indie, rap, melody) from **Audius** into a featured **Tamil Songs** card & playlist with quick Tamil search chips, plus 6 verified royalty-free **SoundHelix** starter tracks and 2 starter playlists on first launch. Play, like, download offline, or add tracks to playlists immediately before setting up Cloudflare.
-- **Spotify-style Dark UI** — Home (greeting, quick 2-column grid, recently played & playlist carousels), Search (live title/artist/album/genre/lyrics search + genre browse tiles), Library (filter chips, Liked Songs, Offline Downloads, playlists), floating tinted Mini Player, and full-screen Now Playing view.
+- **120+ Free Tamil Songs & Curated Playlists (No Setup Required)** — Automatically pulls up to 120 free, streamable **Tamil songs** from **Audius** across 22 queries (lo-fi, indie, rap, melody, acoustic, remixes) into 3 auto-curated playlists: **Tamil Songs**, **Tamil Lo-Fi & Chill**, and **Tamil Rap & Beats**. Also ships with 6 royalty-free **SoundHelix** starter tracks + 2 starter playlists on first launch.
+- **Apple Music–Style UI** — True-black OLED Dark (`#000000` / `#1C1C1E`), crisp Light (`#FFFFFF` / `#F2F2F7`), and AMOLED themes with signature **Apple Red (`#FA2D48`)** accent. Includes large editorial titles, **Top Picks** hero cards, floating capsule Mini Player (`Play/Pause` + `Next`), full-screen Now Playing sheet with animated artwork scale and `-X:XX` remaining time, dreamy time-synced lyrics, crimson-icon grouped Library, side-by-side **Play / Shuffle** playlist buttons, and a new beamed-note app icon.
 - **Background Playback & Controls** — Media3 `MediaSessionService` + `ExoPlayer` with lock-screen and Bluetooth controls, audio focus, pause-on-unplug, seek bar, shuffle, repeat (`Off` / `All` / `One`), and Up Next queue sheet.
 - **Playlists, Liked Songs & Recently Played** — Create/delete playlists, add/remove tracks, like/unlike songs, and automatic recently played history synced with Cloudflare D1.
 - **Offline Downloads & Auto-Caching** — Download tracks and cover art directly to your device for offline playback, download entire playlists, toggle Offline-Only mode, plus a 500 MB LRU streaming cache with storage stats and cleanup controls.

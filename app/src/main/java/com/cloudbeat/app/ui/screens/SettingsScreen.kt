@@ -144,7 +144,7 @@ fun SettingsScreen(
                                 containerColor = bgCard,
                                 labelColor = textPrimary,
                                 selectedContainerColor = primary,
-                                selectedLabelColor = Color.Black
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                             ),
                             border = null,
                             shape = RoundedCornerShape(50)
@@ -158,14 +158,15 @@ fun SettingsScreen(
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     AccentPreset.entries.forEach { preset ->
                         val swatchColor = Color(preset.colorHex)
                         val selected = preset == uiState.settings.accentPreset
+                        val iconTint = if (preset == AccentPreset.AMBER || preset == AccentPreset.TEAL) Color.Black else Color.White
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(swatchColor)
                                 .then(
@@ -182,8 +183,8 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = preset.label,
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = iconTint,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -245,20 +246,20 @@ fun SettingsScreen(
                     enabled = !uiState.isTestingConnection,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = primary,
-                        contentColor = Color.Black
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (uiState.isTestingConnection) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = Color.Black
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text("Save & Test Connection", fontWeight = FontWeight.Bold)
+                    Text("Save & Test Connection", fontWeight = FontWeight.SemiBold)
                 }
                 uiState.connectionStatus?.let { status ->
                     val ok = status.startsWith("Connected")
@@ -375,7 +376,7 @@ private fun ToggleSettingRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.Black,
+                checkedThumbColor = Color.White,
                 checkedTrackColor = MaterialTheme.colorScheme.primary
             )
         )

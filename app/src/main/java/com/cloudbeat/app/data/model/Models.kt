@@ -56,11 +56,12 @@ enum class AppThemeMode(val label: String) {
 }
 
 enum class AccentPreset(val label: String, val colorHex: Long) {
-    EMERALD("Green", 0xFF1DB954L),
-    OCEAN("Blue", 0xFF2E9BFFL),
-    VIOLET("Violet", 0xFF9D5CFFL),
-    CORAL("Coral", 0xFFFF5C6CL),
-    AMBER("Amber", 0xFFFFAB2EL),
+    CRIMSON("Apple Red", 0xFFFA2D48L),
+    OCEAN("Blue", 0xFF0A84FFL),
+    VIOLET("Purple", 0xFFBF5AF2L),
+    CORAL("Pink", 0xFFFF375FL),
+    AMBER("Amber", 0xFFFF9F0AL),
+    EMERALD("Green", 0xFF30D158L),
     TEAL("Teal", 0xFF20C997L)
 }
 
@@ -70,7 +71,7 @@ data class AppSettings(
     val offlineOnly: Boolean = false,
     val autoCache: Boolean = true,
     val themeMode: AppThemeMode = AppThemeMode.DARK,
-    val accentPreset: AccentPreset = AccentPreset.EMERALD
+    val accentPreset: AccentPreset = AccentPreset.CRIMSON
 ) {
     val isConfigured: Boolean get() = serverUrl.isNotBlank()
 }

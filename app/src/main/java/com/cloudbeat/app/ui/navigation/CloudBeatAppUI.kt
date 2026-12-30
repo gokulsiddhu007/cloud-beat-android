@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +58,7 @@ import com.cloudbeat.app.ui.theme.LocalCloudBeatColors
 private data class BottomTab(val route: String, val label: String, val icon: ImageVector)
 
 private val TopTabs = listOf(
-    BottomTab("home", "Home", Icons.Rounded.Home),
+    BottomTab("home", "Home", Icons.Rounded.PlayCircle),
     BottomTab("search", "Search", Icons.Rounded.Search),
     BottomTab("library", "Library", Icons.Rounded.LibraryMusic),
     BottomTab("upload", "Upload", Icons.Rounded.CloudUpload)
@@ -108,7 +107,6 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                         .background(palette.bgChrome)
                         .navigationBarsPadding()
                 ) {
-                    androidx.compose.material3.HorizontalDivider(color = palette.divider)
                     val activeTrack = uiState.currentTrack
                     if (activeTrack != null) {
                         MiniPlayer(
@@ -118,10 +116,14 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                             durationMs = uiState.playerState.durationMs.takeIf { it > 0L }
                                 ?: activeTrack.durationMs,
                             onOpenNowPlaying = { nowPlayingOpen = true },
-                            onTogglePlayPause = viewModel::togglePlayPause,
-                            onToggleLike = { viewModel.toggleLike(activeTrack) }
+                            onSkipNext = viewModel::skipNext,
+                            onTogglePlayPause = viewModel::togglePlayPause
                         )
                     }
+                    androidx.compose.material3.HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = palette.divider
+                    )
 
                     NavigationBar(containerColor = palette.bgChrome) {
                         TopTabs.forEach { tab ->
@@ -133,7 +135,7 @@ fun CloudBeatAppUI(viewModel: MainViewModel) {
                                 label = { Text(tab.label) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.onBackground,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     indicatorColor = Color.Transparent

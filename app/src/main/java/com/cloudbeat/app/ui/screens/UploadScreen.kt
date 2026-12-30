@@ -137,7 +137,7 @@ fun UploadScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 156.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -178,11 +178,11 @@ fun UploadScreen(
                         onClick = onOpenSettings,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = Color.Black
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        shape = RoundedCornerShape(50)
+                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Open Settings", fontWeight = FontWeight.Bold)
+                        Text("Open Settings", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -369,12 +369,12 @@ fun UploadScreen(
                 enabled = audioUri != null && uiState.settings.isConfigured && !uiState.uploadState.isUploading,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.Black
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(50.dp)
             ) {
                 Icon(Icons.Rounded.CloudUpload, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))

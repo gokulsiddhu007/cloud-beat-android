@@ -116,28 +116,78 @@ class MusicRepository(
     }
 
     suspend fun refreshTamilCatalog(): Result<Int> = runCatching {
-        val tamilTracks = audiusApi.fetchTamilTracks(maxTotal = 35)
+        val tamilTracks = audiusApi.fetchTamilTracks(maxTotal = 120)
         if (tamilTracks.isNotEmpty()) {
             trackDao.insertIgnoreAll(tamilTracks)
             val now = Instant.now().toString()
-            val playlistId = "starter_pl_tamil"
-            playlistDao.upsertPlaylist(
-                PlaylistEntity(
-                    id = playlistId,
-                    name = "Tamil Songs",
-                    description = "Free streamable Tamil songs, lo-fi, indie & rap from Audius",
-                    coverUrl = tamilTracks.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl,
-                    createdAt = "2026-01-01T00:00:00Z",
-                    updatedAt = now
+
+            // Main Tamil Songs playlist (all fetched tracks)
+            saveAutoPlaylist(
+                id = "starter_pl_tamil",
+                name = "Tamil Songs",
+                description = "${tamilTracks.size} free streamable Tamil hits, indie, melody & more",
+                tracks = tamilTracks,
+                now = now
+            )
+
+            // Curated Tamil Lo-Fi & Chill playlist
+            val chillKeywords = listOf("lofi", "lo-fi", "chill", "ambient", "melody", "acoustic", "piano", "soft", "love", "cover")
+            val chillTracks = tamilTracks.filter { tr ->
+                val blob = "${tr.title} ${tr.album} ${tr.artist}".lowercase()
+                chillKeywords.any { blob.contains(it) }
+            }
+            if (chillTracks.size >= 3) {
+                saveAutoPlaylist(
+                    id = "starter_pl_tamil_chill",
+                    name = "Tamil Lo-Fi & Chill",
+                    description = "Relaxing Tamil lo-fi, acoustic covers & melodies",
+                    tracks = chillTracks,
+                    now = now
                 )
-            )
-            playlistDao.upsertPlaylistTracks(
-                tamilTracks.mapIndexed { idx, track ->
-                    PlaylistTrackEntity(playlistId, track.id, idx)
-                }
-            )
+            }
+
+            // Curated Tamil Rap & Beats playlist
+            val beatKeywords = listOf("rap", "hip-hop", "beat", "remix", "trap", "flip", "mix", "kuthu", "electronic", "dance")
+            val beatTracks = tamilTracks.filter { tr ->
+                val blob = "${tr.title} ${tr.album} ${tr.artist}".lowercase()
+                beatKeywords.any { blob.contains(it) }
+            }
+            if (beatTracks.size >= 3) {
+                saveAutoPlaylist(
+                    id = "starter_pl_tamil_beats",
+                    name = "Tamil Rap & Beats",
+                    description = "High-energy Tamil rap, remixes & beats",
+                    tracks = beatTracks,
+                    now = now
+                )
+            }
         }
         tamilTracks.size
+    }
+
+    private suspend fun saveAutoPlaylist(
+        id: String,
+        name: String,
+        description: String,
+        tracks: List<TrackEntity>,
+        now: String
+    ) {
+        playlistDao.upsertPlaylist(
+            PlaylistEntity(
+                id = id,
+                name = name,
+                description = description,
+                coverUrl = tracks.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl,
+                createdAt = "2026-01-01T00:00:00Z",
+                updatedAt = now
+            )
+        )
+        playlistDao.clearTracksForPlaylist(id)
+        playlistDao.upsertPlaylistTracks(
+            tracks.mapIndexed { idx, track ->
+                PlaylistTrackEntity(id, track.id, idx)
+            }
+        )
     }
 
     suspend fun searchOnlineFreeMusic(query: String): Result<List<Track>> =

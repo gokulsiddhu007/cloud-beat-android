@@ -43,21 +43,16 @@ jobs:
           cat <<EOF > release-notes.md
           ## CloudBeat ${TAG}
 
-          Spotify-style Android music streaming app (Kotlin, Jetpack Compose, Media3/ExoPlayer) backed by your own **Cloudflare Worker + R2 + D1** storage server.
+          Apple Music–style Android music streaming app (Kotlin, Jetpack Compose, Media3/ExoPlayer) backed by **Audius free public catalog**, **SoundHelix starter tracks**, and your own optional **Cloudflare Worker + R2 + D1** storage server.
 
-          ### Included Features
-          - **Tamil Songs collection** — Auto-loads free streamable Tamil tracks (lo-fi, indie, rap, melody, devotional) from Audius into a featured **Tamil Songs** Home card & playlist, plus one-tap **Tamil**, **Tamil Lofi**, **Tamil Rap**, **Tamil Melody**, and **Kollywood** search chips
-          - **Preloaded songs out of the box** — 6 royalty-free SoundHelix starter tracks + 2 starter playlists, live **Audius** trending free music (with artwork, non-gated full-length tracks), and **Search Free Music Online** with zero server setup needed
-          - Solid themed bottom navigation bar (fixes scroll overlap on Settings & lists) + one-tap banner when Offline-only mode is active
-          - Spotify-style UI (Home, Search, Library, floating Mini Player, full-screen Now Playing)
+          ### Highlights in ${TAG}
+          - **Complete Apple Music–style UI redesign** — Signature Apple Red (\`#FA2D48\`) accent, true-black Dark (\`#000000\` / \`#1C1C1E\`), crisp Light (\`#FFFFFF\` / \`#F2F2F7\`), and AMOLED modes, editorial **Top Picks** hero cards, floating capsule Mini Player (\`Play/Pause\` + \`Next\`), animated full-screen Now Playing sheet with \`-X:XX\` remaining time & dreamy time-synced lyrics, crimson-icon grouped Library, side-by-side **Play / Shuffle** playlist buttons, and a new white-on-crimson app icon
+          - **4x More Tamil Songs (up to 120+ free tracks)** — Expanded Audius discovery across 22 parallel-batched Tamil queries, automatically organized into 3 curated playlists: **Tamil Songs**, **Tamil Lo-Fi & Chill**, and **Tamil Rap & Beats**
+          - **Quick Tamil search chips** — \`Tamil\`, \`Tamil Lofi\`, \`Tamil Rap\`, \`Tamil Melody\`, \`Kollywood\`, \`AR Rahman\`, \`Anirudh\`, and \`Yuvan\`
+          - **Preloaded starter catalog** — 6 royalty-free SoundHelix tracks + 2 starter playlists on first launch
           - Background playback via Media3 \`MediaSessionService\` with lock-screen & Bluetooth controls, seek bar, shuffle, repeat, and queue sheet
-          - Playlists, Liked Songs, and Recently Played history synced with Cloudflare D1
-          - Offline downloads (audio & covers) + 500 MB LRU auto-caching + Offline-Only mode
-          - Direct audio & cover upload from Android to Cloudflare R2 with ID3 metadata extraction and progress bar
-          - Synced \`.lrc\` / plain lyrics view with inline editing + Sleep Timer (5–60 min or End of track)
-          - Spotify playlist metadata importer (Exportify CSV, Spotify \`Playlist1.json\`, plain text tracklists) with automatic Cloudflare R2 matching & missing-track tracking
-          - Changeable themes (**Dark**, **AMOLED Black**, **Light**) + 6 customizable accent colors in **Settings → Appearance**
-          - Ready-to-deploy Cloudflare Worker + R2 + D1 backend in \`cloudflare-worker/\`
+          - Spotify playlist metadata importer (Exportify CSV, \`Playlist1.json\`, plain text) + Cloudflare R2/D1 sync, uploads, offline downloads, lyrics editing & Sleep Timer
+          - Changeable themes (**Dark**, **AMOLED**, **Light**) + 7 accent presets (**Apple Red**, **Blue**, **Purple**, **Pink**, **Amber**, **Green**, **Teal**)
 
           ### Asset
           - **\`${APK_NAME}\`** — installable debug-signed APK (Android 8.0+ / minSdk 26, targetSdk 35)

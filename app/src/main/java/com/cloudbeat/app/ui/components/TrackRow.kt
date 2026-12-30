@@ -18,11 +18,12 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,185 +59,192 @@ fun TrackRow(
     var menuExpanded by remember { mutableStateOf(false) }
     var playlistMenuExpanded by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TrackArtwork(
-            imageUrl = track.effectiveArtwork,
-            seed = track.id,
-            contentDescription = track.title,
-            modifier = Modifier.size(50.dp),
-            cornerRadius = 6.dp,
-            iconSize = 22.dp
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrentTrack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onClick() }
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TrackArtwork(
+                imageUrl = track.effectiveArtwork,
+                seed = track.id,
+                contentDescription = track.title,
+                modifier = Modifier.size(50.dp),
+                cornerRadius = 8.dp,
+                iconSize = 22.dp
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                if (downloadProgress?.isActive == true) {
-                    CircularProgressIndicator(
-                        progress = { downloadProgress.fraction.coerceIn(0.05f, 1f) },
-                        modifier = Modifier.size(12.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 2.dp
-                    )
-                } else if (track.isDownloaded) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = "Downloaded offline",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = buildString {
-                        append(track.artist)
-                        if (track.durationMs > 0L) {
-                            append(" • ")
-                            append(FormatUtils.formatDuration(track.durationMs))
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = track.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isCurrentTrack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-        }
-
-        if (track.isLiked) {
-            IconButton(
-                onClick = onToggleLike,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Favorite,
-                    contentDescription = "Liked",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        Box {
-            IconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "Track options",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                DropdownMenuItem(
-                    text = { Text(if (track.isLiked) "Remove from Liked Songs" else "Like song") },
-                    leadingIcon = {
-                        Icon(
-                            if (track.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = null,
-                            tint = if (track.isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (downloadProgress?.isActive == true) {
+                        CircularProgressIndicator(
+                            progress = { downloadProgress.fraction.coerceIn(0.05f, 1f) },
+                            modifier = Modifier.size(12.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 2.dp
                         )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                        onToggleLike()
-                    }
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(if (track.isDownloaded) "Remove offline download" else "Download for offline")
-                    },
-                    leadingIcon = {
+                    } else if (track.isDownloaded) {
                         Icon(
-                            if (track.isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.DownloadForOffline,
-                            contentDescription = null,
-                            tint = if (track.isDownloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Downloaded offline",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp)
                         )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                        onToggleDownload()
                     }
-                )
-                if (playlists.isNotEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text("Add to playlist") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.AddToQueue, contentDescription = null)
+                    Text(
+                        text = buildString {
+                            append(track.artist)
+                            if (track.durationMs > 0L) {
+                                append(" • ")
+                                append(FormatUtils.formatDuration(track.durationMs))
+                            }
                         },
-                        onClick = {
-                            menuExpanded = false
-                            playlistMenuExpanded = true
-                        }
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (onRemoveFromPlaylist != null) {
-                    DropdownMenuItem(
-                        text = { Text("Remove from playlist") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = null)
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onRemoveFromPlaylist()
-                        }
+            }
+
+            if (track.isLiked) {
+                IconButton(
+                    onClick = onToggleLike,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = "Favorite",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
-                if (onDeleteTrack != null) {
+            }
+
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = "Track options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
                     DropdownMenuItem(
-                        text = { Text("Delete from Cloudflare", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(if (track.isLiked) "Remove Favorite" else "Favorite") },
                         leadingIcon = {
                             Icon(
-                                Icons.Rounded.DeleteOutline,
+                                if (track.isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
+                                tint = if (track.isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
                             )
                         },
                         onClick = {
                             menuExpanded = false
-                            onDeleteTrack()
+                            onToggleLike()
                         }
                     )
-                }
-            }
-
-            DropdownMenu(
-                expanded = playlistMenuExpanded,
-                onDismissRequest = { playlistMenuExpanded = false },
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                playlists.forEach { playlist ->
                     DropdownMenuItem(
-                        text = { Text(playlist.name) },
+                        text = {
+                            Text(if (track.isDownloaded) "Remove Download" else "Download")
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (track.isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.DownloadForOffline,
+                                contentDescription = null,
+                                tint = if (track.isDownloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                            )
+                        },
                         onClick = {
-                            playlistMenuExpanded = false
-                            onAddToPlaylist(playlist)
+                            menuExpanded = false
+                            onToggleDownload()
                         }
                     )
+                    if (playlists.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("Add to a Playlist…") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.AddToQueue, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                playlistMenuExpanded = true
+                            }
+                        )
+                    }
+                    if (onRemoveFromPlaylist != null) {
+                        DropdownMenuItem(
+                            text = { Text("Remove from Playlist") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onRemoveFromPlaylist()
+                            }
+                        )
+                    }
+                    if (onDeleteTrack != null) {
+                        DropdownMenuItem(
+                            text = { Text("Delete Track", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDeleteTrack()
+                            }
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = playlistMenuExpanded,
+                    onDismissRequest = { playlistMenuExpanded = false },
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    playlists.forEach { playlist ->
+                        DropdownMenuItem(
+                            text = { Text(playlist.name) },
+                            onClick = {
+                                playlistMenuExpanded = false
+                                onAddToPlaylist(playlist)
+                            }
+                        )
+                    }
                 }
             }
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 82.dp, end = 20.dp),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        )
     }
 }

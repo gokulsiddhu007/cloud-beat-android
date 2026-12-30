@@ -2,26 +2,29 @@ package com.cloudbeat.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val BrandGreen = Color(0xFF1DB954)
-val BrandGreenBright = Color(0xFF1ED760)
-val BgBlack = Color(0xFF0A0A0A)
-val BgBase = Color(0xFF121212)
-val BgElevated = Color(0xFF1C1C1C)
-val BgCard = Color(0xFF242424)
-val BgCardHigh = Color(0xFF2E2E2E)
+// Apple Music signature palette
+val BrandGreen = Color(0xFFFA2D48) // kept alias name for backward compatibility, now Apple Music Crimson
+val BrandCrimson = Color(0xFFFA2D48)
+val BrandCrimsonSoft = Color(0xFFFF375F)
+
+val BgBlack = Color(0xFF000000)
+val BgBase = Color(0xFF000000)
+val BgElevated = Color(0xFF1C1C1E)
+val BgCard = Color(0xFF2C2C2E)
+val BgCardHigh = Color(0xFF3A3A3C)
 val TextPrimary = Color(0xFFFFFFFF)
-val TextSecondary = Color(0xFFB3B3B3)
-val TextMuted = Color(0xFF7A7A7A)
-val DangerRed = Color(0xFFE91429)
-val DividerSubtle = Color(0xFF2A2A2A)
+val TextSecondary = Color(0xFF98989D)
+val TextMuted = Color(0xFF636366)
+val DangerRed = Color(0xFFFF453A)
+val DividerSubtle = Color(0xFF2C2C2E)
 
 val GenreColors = listOf(
-    Color(0xFF8D67AB),
-    Color(0xFFE8115B),
-    Color(0xFF1E3264),
-    Color(0xFF148A08),
-    Color(0xFFDC148C),
-    Color(0xFFBC5900),
-    Color(0xFF006450),
-    Color(0xFF477D95)
+    Color(0xFFFA2D48), // Apple Crimson (Tamil)
+    Color(0xFF5E5CE6), // Indigo
+    Color(0xFF0A84FF), // iOS Blue
+    Color(0xFFFF375F), // Rose
+    Color(0xFFBF5AF2), // Purple
+    Color(0xFFFF9F0A), // Warm Orange
+    Color(0xFF30D158), // iOS Green
+    Color(0xFF64D2FF)  // Sky Cyan
 )
